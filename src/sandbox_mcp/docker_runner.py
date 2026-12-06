@@ -1,5 +1,6 @@
 """Docker-backed sandbox runner for executing untrusted Python code safely."""
 
+import os
 from pathlib import Path, PurePosixPath
 import subprocess
 import tempfile
@@ -211,12 +212,21 @@ class DockerSandboxRunner:
             )
 
     def _stage_files(self, workspace: Path, files: dict[str, str]) -> None:
-        """Write validated relative files with Unix line endings into the staging dir."""
+        """Write validated relative files with Unix line endings and container-readable modes."""
+        # TemporaryDirectory defaults to 0700 on Linux, which blocks non-root UID 10001
+        # inside the container from traversing /workspace.
+        os.chmod(workspace, 0o755)
         for raw_path, content in files.items():
             rel_path = validate_relative_path(raw_path)
-            dest = workspace.joinpath(*rel_path.parts)
-            dest.parent.mkdir(parents=True, exist_ok=True)
+            current_dir = workspace
+            for part in rel_path.parts[:-1]:
+                current_dir = current_dir / part
+                current_dir.mkdir(exist_ok=True)
+                os.chmod(current_dir, 0o755)
+
+            dest = current_dir / rel_path.parts[-1]
             dest.write_text(content, encoding="utf-8", newline="\n")
+            os.chmod(dest, 0o644)
 
     def _execute_container(
         self,

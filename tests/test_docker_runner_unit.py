@@ -1,5 +1,6 @@
 """Fast unit tests for path validation, output truncation, and Docker security flags."""
 
+import os
 from pathlib import Path
 
 import pytest
@@ -86,3 +87,22 @@ def test_runner_rejects_empty_command() -> None:
     result = runner.run({"main.py": "print(1)"}, [])
     assert result.status == ExecutionStatus.INTERNAL_ERROR
     assert result.error_message is not None
+
+
+def test_stage_files_sets_container_readable_permissions(tmp_path: Path, monkeypatch) -> None:
+    """Staged temp dirs and files must be chmod'd so Linux non-root containers can read them."""
+    chmod_calls: list[tuple[Path, int]] = []
+    real_chmod = os.chmod
+
+    def spy_chmod(path, mode):
+        chmod_calls.append((Path(path), mode))
+        return real_chmod(path, mode)
+
+    monkeypatch.setattr("sandbox_mcp.docker_runner.os.chmod", spy_chmod)
+
+    runner = DockerSandboxRunner()
+    runner._stage_files(tmp_path, {"pkg/helper.py": "x = 1\n"})
+
+    assert (tmp_path, 0o755) in chmod_calls
+    assert (tmp_path / "pkg", 0o755) in chmod_calls
+    assert (tmp_path / "pkg" / "helper.py", 0o644) in chmod_calls
