@@ -10,8 +10,9 @@ from sandbox_mcp.models import ExecutionStatus, SandboxConfig
 def runner() -> DockerSandboxRunner:
     """Fast-timeout sandbox runner for integration tests."""
     config = SandboxConfig(
-        timeout_seconds=2.0,
+        timeout_seconds=4.0,
         memory_limit="128m",
+        cpus="1.0",
         pids_limit=32,
         max_output_bytes=4_096,
         hard_output_limit_bytes=32_768,
@@ -89,11 +90,12 @@ def test_enforces_memory_limit(runner: DockerSandboxRunner) -> None:
 def test_blocks_network_access(runner: DockerSandboxRunner) -> None:
     """Containers have --network=none, so outbound connections must fail."""
     code = (
-        "import urllib.request\n"
-        'urllib.request.urlopen("https://example.com", timeout=2)\n'
+        "import socket\n"
+        'socket.create_connection(("1.1.1.1", 80), timeout=1)\n'
     )
     result = runner.run({"main.py": code}, ["python", "main.py"])
     assert result.status == ExecutionStatus.RUNTIME_ERROR
+    assert "Network is unreachable" in result.stderr or "OSError" in result.stderr
 
 
 def test_workspace_and_root_are_read_only(runner: DockerSandboxRunner) -> None:

@@ -1,0 +1,7 @@
+{
+  "id": "valid_brackets",
+  "title": "Valid Bracket Matcher",
+  "difficulty": "beginner",
+  "description": "Write a function `is_valid_brackets(text: str) -> bool` that checks whether all brackets (), [], and {} in `text` are properly opened and closed in the right order. Ignore non-bracket characters (letters, digits, spaces). Return True for an empty string or string with no brackets.",
+  "starter_code": "def is_valid_brackets(text: str) -> bool:\n    \"\"\"Return True if brackets (), [], {} in text are balanced.\"\"\"\n    raise NotImplementedError\n"
+}

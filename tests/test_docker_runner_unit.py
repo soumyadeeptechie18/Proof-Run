@@ -74,7 +74,7 @@ def test_build_docker_run_command_includes_hardening_flags() -> None:
     assert "--security-opt=no-new-privileges" in cmd
     assert "--memory=128m" in cmd
     assert "--memory-swap=128m" in cmd
-    assert "--cpus=0.5" in cmd
+    assert "--cpus=1.0" in cmd
     assert "--pids-limit=32" in cmd
     assert any(part.endswith(":/workspace:ro") for part in cmd)
     assert cmd[-2:] == ["python", "main.py"]

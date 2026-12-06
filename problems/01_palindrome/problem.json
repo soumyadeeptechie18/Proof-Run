@@ -1,0 +1,7 @@
+{
+  "id": "palindrome",
+  "title": "Clean Palindrome Checker",
+  "difficulty": "beginner",
+  "description": "Write a function `is_palindrome(text: str) -> bool` that returns True if `text` reads the same forward and backward after ignoring spaces, punctuation, and letter casing (keep only alphanumeric characters). An empty string or a string with no alphanumeric characters should return True.",
+  "starter_code": "def is_palindrome(text: str) -> bool:\n    \"\"\"Return True if text is a palindrome ignoring case and non-alphanumeric chars.\"\"\"\n    raise NotImplementedError\n"
+}

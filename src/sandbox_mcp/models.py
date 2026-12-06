@@ -24,9 +24,9 @@ class SandboxConfig:
     """Strict resource and isolation limits enforced on each container run."""
 
     image: str = "live-code-sandbox:latest"
-    timeout_seconds: float = 5.0
+    timeout_seconds: float = 10.0
     memory_limit: str = "128m"
-    cpus: str = "0.5"
+    cpus: str = "1.0"
     pids_limit: int = 32
     tmpfs_size: str = "32m"
     max_output_bytes: int = 16_384
