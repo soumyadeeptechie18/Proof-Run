@@ -32,7 +32,40 @@ _VERBOSE_LINE_RE = re.compile(
     r"^([^\s]+::[^\s]+)\s+(PASSED|FAILED|ERROR|SKIPPED|XFAIL|XPASS)\b",
     re.MULTILINE,
 )
-_SUMMARY_COUNT_RE = re.compile(r"\b(\d+)\s+(passed|failed|errors?|skipped)\b")
+_SUMMARY_COUNT_RE = re.compile(
+    r"(?<![\w.])(?P<count>\d+)\s+(?P<label>passed|failed|errors?|skipped)\b"
+)
+
+DEFAULT_MAX_EXTRA_FILES = 20
+DEFAULT_MAX_EXTRA_BYTES = 1_048_576
+
+
+def validate_extra_files(
+    extra_files: dict[str, str] | None,
+    *,
+    max_file_count: int = DEFAULT_MAX_EXTRA_FILES,
+    max_total_bytes: int = DEFAULT_MAX_EXTRA_BYTES,
+) -> None:
+    """Reject oversized helper-file payloads before any files are staged."""
+    if extra_files is None:
+        return
+    if not isinstance(extra_files, dict):
+        raise ValueError("extra_files must be a mapping of relative paths to text.")
+    if len(extra_files) > max_file_count:
+        raise ValueError(
+            f"extra_files exceeds the maximum of {max_file_count} files."
+        )
+
+    total_bytes = 0
+    for path, content in extra_files.items():
+        if not isinstance(path, str) or not isinstance(content, str):
+            raise ValueError("extra_files paths and contents must be strings.")
+        total_bytes += len(content.encode("utf-8"))
+        if total_bytes > max_total_bytes:
+            raise ValueError(
+                f"extra_files exceeds the maximum total size of {max_total_bytes} "
+                "decoded UTF-8 bytes."
+            )
 
 
 @dataclass(frozen=True)
@@ -45,10 +78,16 @@ class ParsedPytestOutput:
     passed_count: int
     failed_count: int
     error_count: int
+    skipped_count: int = 0
 
     @property
     def total_tests(self) -> int:
-        return self.passed_count + self.failed_count + self.error_count
+        return (
+            self.passed_count
+            + self.failed_count
+            + self.error_count
+            + self.skipped_count
+        )
 
 
 @dataclass(frozen=True)
@@ -65,6 +104,7 @@ class TestRunResult:
     failed_count: int
     error_count: int
     total_tests: int
+    skipped_count: int = 0
 
     @property
     def all_passed(self) -> bool:
@@ -95,13 +135,16 @@ def parse_pytest_output(stdout: str) -> ParsedPytestOutput:
                 errored_tests.append(short_name)
 
     summary_counts: dict[str, int] = {}
-    for count_str, label in _SUMMARY_COUNT_RE.findall(stdout):
+    for match in _SUMMARY_COUNT_RE.finditer(stdout):
+        count_str = match.group("count")
+        label = match.group("label")
         key = "error" if label.startswith("error") else label
         summary_counts[key] = int(count_str)
 
     passed_count = max(len(passed_tests), summary_counts.get("passed", 0))
     failed_count = max(len(failed_tests), summary_counts.get("failed", 0))
     error_count = max(len(errored_tests), summary_counts.get("error", 0))
+    skipped_count = summary_counts.get("skipped", 0)
 
     return ParsedPytestOutput(
         passed_tests=passed_tests,
@@ -110,6 +153,7 @@ def parse_pytest_output(stdout: str) -> ParsedPytestOutput:
         passed_count=passed_count,
         failed_count=failed_count,
         error_count=error_count,
+        skipped_count=skipped_count,
     )
 
 
@@ -177,9 +221,13 @@ class PytestTestRunner:
         self,
         sandbox: SandboxRunner,
         catalog: ProblemCatalog | None = None,
+        max_extra_files: int = DEFAULT_MAX_EXTRA_FILES,
+        max_extra_bytes: int = DEFAULT_MAX_EXTRA_BYTES,
     ) -> None:
         self.sandbox = sandbox
         self.catalog = catalog or ProblemCatalog()
+        self.max_extra_files = max_extra_files
+        self.max_extra_bytes = max_extra_bytes
 
     def run_self_test(
         self,
@@ -194,6 +242,11 @@ class PytestTestRunner:
             return self._validation_error(TestMode.SELF_TEST, None, "test_code cannot be empty.")
 
         try:
+            validate_extra_files(
+                extra_files,
+                max_file_count=self.max_extra_files,
+                max_total_bytes=self.max_extra_bytes,
+            )
             files = _merge_extra_files(
                 {"solution.py": solution_code, "test_solution.py": test_code},
                 extra_files,
@@ -216,6 +269,11 @@ class PytestTestRunner:
             )
 
         try:
+            validate_extra_files(
+                extra_files,
+                max_file_count=self.max_extra_files,
+                max_total_bytes=self.max_extra_bytes,
+            )
             problem = self.catalog.get_problem(problem_id)
             files = _merge_extra_files(
                 {"solution.py": solution_code, "test_solution.py": problem.test_code},
@@ -246,6 +304,7 @@ class PytestTestRunner:
             failed_count=parsed.failed_count,
             error_count=parsed.error_count,
             total_tests=parsed.total_tests,
+            skipped_count=parsed.skipped_count,
         )
 
     @staticmethod
@@ -273,4 +332,5 @@ class PytestTestRunner:
             failed_count=0,
             error_count=0,
             total_tests=0,
+            skipped_count=0,
         )

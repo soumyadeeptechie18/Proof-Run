@@ -62,6 +62,30 @@ Students can choose between two modes:
 
 > **macOS / Linux users:** Use `.venv/bin/python -m pip install -e ".[dev]"` and `.venv/bin/python -m pytest -v`, and update `"command"` in [`.vscode/mcp.json`](.vscode/mcp.json) from `.venv/Scripts/python.exe` to `.venv/bin/python`.
 
+## Web Tutor
+
+The optional web interface provides a split-pane chat and live sandbox inspector while
+keeping the existing stdio MCP server available as `python -m sandbox_mcp`.
+
+1. Install the web dependencies and build the sandbox image using the steps above:
+   ```powershell
+   .\.venv\Scripts\python.exe -m pip install -e ".[web]"
+   ```
+2. Configure an OpenAI-compatible chat-completions endpoint:
+   ```powershell
+   $env:OPENAI_API_KEY = "your-api-key"
+   # Optional, for a local OpenAI-compatible API such as Ollama:
+   $env:OPENAI_BASE_URL = "http://localhost:11434/v1"
+   $env:SANDBOX_MODEL = "your-model-name"
+   ```
+3. Start the interface:
+   ```powershell
+   .\.venv\Scripts\python.exe -m uvicorn sandbox_mcp.web_app:app --app-dir src --reload
+   ```
+   Open `http://127.0.0.1:8000`. The browser sends chat requests to the local app;
+   model credentials remain server-side. The model endpoint is used for tutor chat,
+   while every code or test run still uses the hardened Docker sandbox.
+
 ---
 
 ## Using It in VS Code

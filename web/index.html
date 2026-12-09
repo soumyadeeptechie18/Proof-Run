@@ -1,0 +1,432 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Live Code Sandbox</title>
+  <style>
+    :root {
+      color-scheme: dark;
+      --bg: #0b1020;
+      --panel: #121a2d;
+      --panel-raised: #18233b;
+      --line: #283550;
+      --text: #e7edf8;
+      --muted: #9eacc4;
+      --accent: #6ee7c2;
+      --danger: #ff8e9b;
+      --warning: #ffd37b;
+    }
+    * { box-sizing: border-box; }
+    body { margin: 0; background: var(--bg); color: var(--text); font: 14px/1.5 system-ui, sans-serif; }
+    button, select, textarea { font: inherit; }
+    button { cursor: pointer; color: var(--text); background: #243451; border: 1px solid #405375; border-radius: 8px; padding: 8px 11px; }
+    button:hover { border-color: var(--accent); }
+    button:disabled { opacity: .5; cursor: wait; }
+    header { height: 62px; display: flex; align-items: center; justify-content: space-between; padding: 0 20px; border-bottom: 1px solid var(--line); background: #0e1628; }
+    header strong { font-size: 16px; }
+    header small, .muted { color: var(--muted); }
+    .layout { min-height: calc(100vh - 62px); display: grid; grid-template-columns: minmax(340px, 1fr) minmax(380px, 1fr); gap: 12px; padding: 12px; }
+    .pane { background: var(--panel); border: 1px solid var(--line); border-radius: 12px; min-width: 0; overflow: hidden; }
+    .left { display: flex; flex-direction: column; min-height: calc(100vh - 86px); }
+    .section { padding: 14px; border-bottom: 1px solid var(--line); }
+    .section h2, .section h3 { margin: 0 0 8px; font-size: 14px; }
+    .challenge-top { display: grid; grid-template-columns: 1fr auto; gap: 8px; align-items: center; }
+    select { color: var(--text); background: #0e1628; border: 1px solid var(--line); border-radius: 7px; padding: 8px; width: 100%; }
+    .challenge-description { white-space: pre-wrap; color: #c8d3e6; margin: 9px 0; }
+    pre, code { font: 12px/1.55 ui-monospace, SFMono-Regular, Consolas, monospace; }
+    pre { white-space: pre-wrap; overflow-wrap: anywhere; background: #0a1020; border: 1px solid #222f48; border-radius: 8px; padding: 10px; margin: 6px 0; max-height: 230px; overflow: auto; }
+    .test-tags { display: flex; gap: 5px; flex-wrap: wrap; }
+    .tag { padding: 2px 7px; border-radius: 99px; background: #263650; color: #c5d5ef; font-size: 11px; }
+    .quick-prompts { display: flex; gap: 6px; flex-wrap: wrap; }
+    .quick-prompts button { font-size: 12px; padding: 6px 8px; }
+    .conversation { flex: 1; min-height: 180px; overflow: auto; padding: 14px; }
+    .bubble { margin: 0 0 12px; max-width: 94%; padding: 10px 12px; border: 1px solid var(--line); border-radius: 10px; white-space: pre-wrap; overflow-wrap: anywhere; }
+    .bubble.user { margin-left: auto; background: #203251; }
+    .bubble.assistant { background: #111b2d; }
+    .bubble.tool { background: #18233b; color: var(--muted); font-size: 12px; }
+    .composer { padding: 12px; border-top: 1px solid var(--line); }
+    textarea { resize: vertical; min-height: 86px; width: 100%; background: #0a1020; color: var(--text); border: 1px solid var(--line); border-radius: 8px; padding: 10px; }
+    .compose-actions { display: flex; justify-content: space-between; gap: 8px; margin-top: 8px; align-items: center; }
+    .primary { color: #05251e; background: var(--accent); border-color: var(--accent); font-weight: 700; }
+    .right { display: flex; flex-direction: column; min-height: calc(100vh - 86px); }
+    .right-title { display: flex; align-items: center; justify-content: space-between; padding: 14px; border-bottom: 1px solid var(--line); }
+    .right-title h2 { margin: 0; font-size: 15px; }
+    .health { font-size: 12px; color: var(--muted); }
+    .cards { overflow: auto; padding: 12px; display: flex; flex-direction: column; gap: 10px; }
+    .execution-card { border: 1px solid var(--line); background: #10182a; border-radius: 10px; overflow: hidden; }
+    .card-head { display: flex; justify-content: space-between; gap: 8px; align-items: center; padding: 10px 12px; background: var(--panel-raised); }
+    .card-head strong { font-size: 13px; }
+    .status { color: var(--accent); font-size: 12px; }
+    .status.failed, .error-text { color: var(--danger); }
+    .warning { color: var(--warning); }
+    .metrics { display: flex; flex-wrap: wrap; gap: 6px; padding: 8px 12px; }
+    details { border-top: 1px solid var(--line); padding: 8px 12px; }
+    summary { cursor: pointer; color: #c4d2e8; font-size: 12px; }
+    details pre { max-height: 260px; }
+    .diff-added { color: #91efbd; }
+    .diff-removed { color: #ff9aa5; }
+    .empty { color: var(--muted); text-align: center; padding: 28px 16px; }
+    @media (max-width: 850px) {
+      .layout { grid-template-columns: 1fr; }
+      .left, .right { min-height: 70vh; }
+      header { padding: 0 12px; }
+    }
+  </style>
+</head>
+<body>
+  <header>
+    <strong>◈ Live Code Sandbox</strong>
+    <small id="model-indicator">Connecting…</small>
+  </header>
+  <main class="layout">
+    <section class="pane left" aria-label="Tutor chat and challenge inspector">
+      <div class="section">
+        <div class="challenge-top">
+          <div>
+            <h2>Challenge inspector</h2>
+            <select id="problem-select" aria-label="Select a fixed-tests challenge">
+              <option value="">Choose a locked challenge…</option>
+            </select>
+          </div>
+          <button id="explain-button" type="button" disabled>Explain / solve</button>
+        </div>
+        <div id="challenge-info" class="muted" style="margin-top:8px">Select a fixed_tests challenge to inspect its prompt and locked tests.</div>
+        <div id="starter-wrap" hidden>
+          <h3 id="challenge-title"></h3>
+          <div id="challenge-description" class="challenge-description"></div>
+          <div id="test-names" class="test-tags"></div>
+          <details>
+            <summary>Starter code</summary>
+            <pre id="starter-code"></pre>
+          </details>
+          <button id="use-starter" type="button">Copy starter code to prompt</button>
+        </div>
+      </div>
+      <div class="section">
+        <h2>Quick sandbox demos</h2>
+        <div class="quick-prompts">
+          <button data-prompt="Use run_python in the Docker sandbox to check edge cases for a palindrome function. Print the results for empty text, punctuation-only text, mixed case, and a non-palindrome. Explain what ran.">Edge cases</button>
+          <button data-prompt="Demonstrate a pytest failure-and-fix loop in self_test mode. Start with one intentionally failing test, explain its failure, then fix only the solution and rerun. Use the same task_id throughout and stop if loop_warning appears.">Pytest debug loop</button>
+          <button data-prompt="Use run_python to demonstrate Docker safety by attempting a short network request to example.com. Do not retry if blocked; explain the result and why the sandbox has no network access.">Blocked network</button>
+          <button data-prompt="Use run_python to demonstrate the execution timeout safely with a short infinite loop. Explain that Docker terminates it at the configured timeout; do not retry.">Timeout demo</button>
+        </div>
+      </div>
+      <div id="conversation" class="conversation" aria-live="polite">
+        <div class="empty">Ask for help, choose a challenge, or launch a sandbox demo.</div>
+      </div>
+      <form id="chat-form" class="composer">
+        <textarea id="message" placeholder="Ask the tutor to explain, write, and run code…" required></textarea>
+        <div class="compose-actions">
+          <small id="task-indicator" class="muted"></small>
+          <button id="send-button" class="primary" type="submit">Send</button>
+        </div>
+      </form>
+    </section>
+    <section class="pane right" aria-label="Live sandbox execution inspector">
+      <div class="right-title">
+        <h2>Sandbox execution</h2>
+        <div><button id="reset-button" type="button">Reset attempts</button> <span id="health" class="health">Checking Docker…</span></div>
+      </div>
+      <div id="cards" class="cards">
+        <div class="empty">Tool calls and test attempts appear here as they run.</div>
+      </div>
+    </section>
+  </main>
+  <script>
+    const $ = (selector) => document.querySelector(selector);
+    const taskId = `web-${crypto.randomUUID ? crypto.randomUUID() : Date.now()}`;
+    const history = [];
+    const attempts = [];
+    let selectedProblem = "";
+    let assistantBubble = null;
+    let assistantText = "";
+
+    $("#task-indicator").textContent = `Task ${taskId}`;
+    const safeText = (element, text) => { element.textContent = text == null ? "" : String(text); };
+
+    function bubble(role, text) {
+      const empty = $("#conversation .empty");
+      if (empty) empty.remove();
+      const node = document.createElement("div");
+      node.className = `bubble ${role}`;
+      node.textContent = text || "";
+      $("#conversation").appendChild(node);
+      $("#conversation").scrollTop = $("#conversation").scrollHeight;
+      return node;
+    }
+
+    function appendCode(parent, title, code, previous) {
+      if (code == null || code === "") return;
+      const details = document.createElement("details");
+      const summary = document.createElement("summary");
+      summary.textContent = title;
+      const pre = document.createElement("pre");
+      if (previous != null && previous !== code) {
+        const oldLines = previous.split("\n");
+        const newLines = code.split("\n");
+        const oldSet = new Set(oldLines);
+        const newSet = new Set(newLines);
+        for (const line of oldLines) {
+          if (!newSet.has(line)) {
+            const span = document.createElement("span");
+            span.className = "diff-removed";
+            span.textContent = `- ${line}\n`;
+            pre.appendChild(span);
+          }
+        }
+        for (const line of newLines) {
+          const span = document.createElement("span");
+          span.className = oldSet.has(line) ? "" : "diff-added";
+          span.textContent = `${oldSet.has(line) ? "  " : "+ "}${line}\n`;
+          pre.appendChild(span);
+        }
+        summary.textContent += " — changes from previous attempt";
+      } else {
+        pre.textContent = code;
+      }
+      details.append(summary, pre);
+      parent.appendChild(details);
+    }
+
+    function addExecutionCard(result, toolName = "run_tests") {
+      const empty = $("#cards .empty");
+      if (empty) empty.remove();
+      const card = document.createElement("article");
+      card.className = "execution-card";
+      const testRun = toolName === "run_tests";
+      const previous = testRun ? [...attempts].reverse().find(item => item.task_id === taskId) : null;
+      const title = testRun ? `Test attempt ${result.attempt_number ?? "—"}` : "Python execution";
+      const head = document.createElement("div");
+      head.className = "card-head";
+      const label = document.createElement("strong");
+      label.textContent = title;
+      const status = document.createElement("span");
+      status.className = `status ${result.passed || result.status === "success" ? "" : "failed"}`;
+      status.textContent = `${result.status || "unknown"}${result.passed ? " · passed" : ""}`;
+      head.append(label, status);
+      card.appendChild(head);
+
+      const metrics = document.createElement("div");
+      metrics.className = "metrics";
+      const values = testRun
+        ? [
+            `Passed ${result.passed_count ?? 0}/${result.total_tests ?? 0}`,
+            `Failed ${result.failed_count ?? 0}`,
+            `Errors ${result.error_count ?? 0}`,
+            `Skipped ${result.skipped_count ?? 0}`,
+            `Duration ${result.duration_seconds ?? 0}s`,
+            `Consecutive failures ${result.consecutive_failures ?? 0}`,
+          ]
+        : [`Exit ${result.exit_code ?? "—"}`, `Duration ${result.duration_seconds ?? 0}s`];
+      for (const value of values) {
+        const tag = document.createElement("span");
+        tag.className = "tag";
+        tag.textContent = value;
+        metrics.appendChild(tag);
+      }
+      card.appendChild(metrics);
+
+      if (testRun) {
+        const lists = document.createElement("div");
+        lists.className = "metrics";
+        for (const [labelText, valuesList] of [
+          ["Passed tests", result.passed_tests],
+          ["Failed tests", result.failed_tests],
+        ]) {
+          const tag = document.createElement("span");
+          tag.className = `tag ${labelText.startsWith("Failed") && valuesList?.length ? "error-text" : ""}`;
+          tag.textContent = `${labelText}: ${(valuesList || []).join(", ") || "none"}`;
+          lists.appendChild(tag);
+        }
+        card.appendChild(lists);
+      }
+      if (result.integrity_warning || result.loop_warning || result.error_message) {
+        const warning = document.createElement("div");
+        warning.className = "section warning";
+        warning.textContent = [result.integrity_warning, result.loop_warning, result.error_message].filter(Boolean).join("\n");
+        card.appendChild(warning);
+      }
+
+      for (const key of ["stdout", "stderr"]) {
+        if (result[key]) {
+          const details = document.createElement("details");
+          const summary = document.createElement("summary");
+          summary.textContent = key.toUpperCase();
+          const pre = document.createElement("pre");
+          pre.textContent = result[key];
+          details.append(summary, pre);
+          card.appendChild(details);
+        }
+      }
+      appendCode(card, "solution.py", result.solution_code, previous?.solution_code);
+      appendCode(card, "test_solution.py", result.test_code, previous?.test_code);
+      if (testRun) attempts.push({ task_id: taskId, ...result });
+      $("#cards").prepend(card);
+    }
+
+    async function loadProblems() {
+      try {
+        const response = await fetch("/api/problems");
+        const problems = await response.json();
+        for (const problem of problems) {
+          const option = document.createElement("option");
+          option.value = problem.id;
+          option.textContent = `${problem.title} · ${problem.difficulty}`;
+          $("#problem-select").appendChild(option);
+        }
+      } catch (error) {
+        safeText($("#challenge-info"), `Could not load challenges: ${error.message}`);
+      }
+    }
+
+    async function showProblem(problemId) {
+      selectedProblem = problemId;
+      if (!problemId) {
+        $("#starter-wrap").hidden = true;
+        $("#challenge-info").hidden = false;
+        $("#explain-button").disabled = true;
+        safeText($("#challenge-info"), "Select a fixed_tests challenge to inspect its prompt and locked tests.");
+        return;
+      }
+      const response = await fetch("/api/problems");
+      const problems = await response.json();
+      const problem = problems.find(item => item.id === problemId);
+      if (!problem) return;
+      $("#challenge-info").hidden = true;
+      $("#starter-wrap").hidden = false;
+      $("#explain-button").disabled = false;
+      safeText($("#challenge-title"), `${problem.title} · ${problem.difficulty}`);
+      safeText($("#challenge-description"), problem.description);
+      safeText($("#starter-code"), problem.starter_code);
+      $("#test-names").replaceChildren();
+      const tests = problem.test_names || problem.locked_test_names || [];
+      for (const name of tests) {
+        const tag = document.createElement("span");
+        tag.className = "tag";
+        tag.textContent = name;
+        $("#test-names").appendChild(tag);
+      }
+    }
+
+    function handleEvent(event) {
+      if (event.type === "assistant_delta") {
+        if (!assistantBubble) {
+          assistantText = "";
+          assistantBubble = bubble("assistant", "");
+        }
+        assistantText += event.content;
+        assistantBubble.textContent = assistantText;
+        $("#conversation").scrollTop = $("#conversation").scrollHeight;
+      } else if (event.type === "assistant_message") {
+        if (assistantBubble) {
+          assistantBubble.textContent = event.content;
+        } else {
+          assistantBubble = bubble("assistant", event.content);
+        }
+        assistantText = event.content;
+      } else if (event.type === "tool_call") {
+        bubble("tool", `Calling ${event.name}…`);
+      } else if (event.type === "test_attempt") {
+        addExecutionCard(event.result, "run_tests");
+      } else if (event.type === "tool_result" && event.name === "run_python") {
+        addExecutionCard(event.result, "run_python");
+      } else if (event.type === "error") {
+        bubble("tool", `Error: ${event.message}`);
+      } else if (event.type === "done") {
+        if (assistantText) history.push({ role: "assistant", content: assistantText });
+        assistantBubble = null;
+        assistantText = "";
+      }
+    }
+
+    async function sendMessage(message) {
+      const trimmed = message.trim();
+      if (!trimmed) return;
+      bubble("user", trimmed);
+      history.push({ role: "user", content: trimmed });
+      $("#message").value = "";
+      $("#send-button").disabled = true;
+      assistantBubble = null;
+      assistantText = "";
+      try {
+        const response = await fetch("/api/chat/stream", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            message: trimmed,
+            task_id: taskId,
+            problem_id: selectedProblem || null,
+            history: history.slice(0, -1),
+          }),
+        });
+        if (!response.ok) {
+          const detail = await response.json().catch(() => ({}));
+          throw new Error(detail.detail || `Request failed (${response.status})`);
+        }
+        const reader = response.body.getReader();
+        const decoder = new TextDecoder();
+        let buffer = "";
+        while (true) {
+          const { value, done } = await reader.read();
+          if (done) break;
+          buffer += decoder.decode(value, { stream: true });
+          const frames = buffer.split("\n\n");
+          buffer = frames.pop() || "";
+          for (const frame of frames) {
+            const line = frame.split("\n").find(item => item.startsWith("data:"));
+            if (line) handleEvent(JSON.parse(line.slice(5).trim()));
+          }
+        }
+      } catch (error) {
+        bubble("tool", `Request failed: ${error.message}`);
+      } finally {
+        $("#send-button").disabled = false;
+        $("#message").focus();
+      }
+    }
+
+    $("#problem-select").addEventListener("change", event => showProblem(event.target.value));
+    $("#explain-button").addEventListener("click", () => {
+      const problem = $("#challenge-title").textContent;
+      sendMessage(`Explain the ${problem} challenge, discuss edge cases, then solve it using fixed_tests mode. Use only its locked tests and explain each test attempt.`);
+    });
+    $("#use-starter").addEventListener("click", () => {
+      $("#message").value = `Please explain this starter code and help me complete it:\n\n${$("#starter-code").textContent}`;
+      $("#message").focus();
+    });
+    document.querySelectorAll("[data-prompt]").forEach(button => {
+      button.addEventListener("click", () => sendMessage(button.dataset.prompt));
+    });
+    $("#chat-form").addEventListener("submit", event => {
+      event.preventDefault();
+      sendMessage($("#message").value);
+    });
+    $("#reset-button").addEventListener("click", async () => {
+      const response = await fetch("/api/reset", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ task_id: taskId }),
+      });
+      if (!response.ok) return bubble("tool", "Could not reset the attempt counters.");
+      bubble("tool", "Retry counters reset for this chat task.");
+    });
+    async function checkHealth() {
+      try {
+        const response = await fetch("/api/health");
+        const health = await response.json();
+        $("#health").textContent = health.sandbox.healthy ? "Docker ready" : "Docker unavailable";
+        $("#health").className = `health ${health.sandbox.healthy ? "" : "error-text"}`;
+        $("#model-indicator").textContent = health.model_configured
+          ? `Model: ${health.model}`
+          : "Configure OPENAI_API_KEY or OPENAI_BASE_URL";
+        if (!health.sandbox.healthy) $("#health").title = health.sandbox.message;
+      } catch (error) {
+        $("#health").textContent = "Health check failed";
+      }
+    }
+    loadProblems();
+    checkHealth();
+  </script>
+</body>
+</html>

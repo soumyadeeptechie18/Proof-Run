@@ -3,8 +3,11 @@
 import ast
 from dataclasses import dataclass
 import json
+import logging
 import os
 from pathlib import Path
+
+logger = logging.getLogger(__name__)
 
 
 def default_problems_dir() -> Path:
@@ -76,18 +79,32 @@ class ProblemCatalog:
             if not meta_file.is_file() or not test_file.is_file():
                 continue
 
-            meta = json.loads(meta_file.read_text(encoding="utf-8"))
-            test_code = test_file.read_text(encoding="utf-8")
-            problem_id = str(meta["id"])
-            problems[problem_id] = ProblemInfo(
-                id=problem_id,
-                title=str(meta["title"]),
-                difficulty=str(meta["difficulty"]),
-                description=str(meta["description"]),
-                starter_code=str(meta["starter_code"]),
-                test_code=test_code,
-                test_names=extract_test_names(test_code),
-            )
+            try:
+                meta = json.loads(meta_file.read_text(encoding="utf-8"))
+                if not isinstance(meta, dict):
+                    raise ValueError("problem.json must contain a JSON object")
+                required = ("id", "title", "difficulty", "description", "starter_code")
+                missing = [key for key in required if key not in meta]
+                if missing:
+                    raise ValueError(
+                        f"problem.json is missing required key(s): {', '.join(missing)}"
+                    )
+                values = {key: meta[key] for key in required}
+                if not all(isinstance(value, str) and value.strip() for value in values.values()):
+                    raise ValueError("required problem metadata values must be non-empty strings")
+                test_code = test_file.read_text(encoding="utf-8")
+                problem_id = values["id"]
+                problems[problem_id] = ProblemInfo(
+                    id=problem_id,
+                    title=values["title"],
+                    difficulty=values["difficulty"],
+                    description=values["description"],
+                    starter_code=values["starter_code"],
+                    test_code=test_code,
+                    test_names=extract_test_names(test_code),
+                )
+            except (OSError, UnicodeError, json.JSONDecodeError, KeyError, TypeError, ValueError) as exc:
+                logger.warning("Skipping malformed challenge entry %s: %s", folder, exc)
         return problems
 
     def list_problems(self) -> list[ProblemSummary]:

@@ -1,9 +1,18 @@
 """Unit tests for ProblemCatalog, PytestTestRunner, and SessionTracker."""
 
+import logging
+
+import pytest
+
 from sandbox_mcp.models import ExecutionResult, ExecutionStatus
 from sandbox_mcp.problems import ProblemCatalog, ProblemNotFoundError
 from sandbox_mcp.session import SessionTracker
-from sandbox_mcp.test_runner import PytestTestRunner, TestMode, TestRunResult, parse_pytest_output
+from sandbox_mcp.test_runner import (
+    PytestTestRunner,
+    TestMode,
+    TestRunResult,
+    parse_pytest_output,
+)
 
 
 class _FakeSandbox:
@@ -60,6 +69,92 @@ def test_parse_pytest_output_extracts_names_and_counts() -> None:
     assert parsed.failed_tests == ["test_beta"]
     assert parsed.errored_tests == ["test_gamma"]
     assert parsed.total_tests == 3
+
+
+def test_parse_pytest_output_extracts_all_summary_labels() -> None:
+    """Plural error summaries and skipped tests must be parsed as counts."""
+    parsed = parse_pytest_output(
+        "=== 2 failed, 3 passed, 4 errors, 5 skipped in 0.1s ==="
+    )
+
+    assert parsed.passed_count == 3
+    assert parsed.failed_count == 2
+    assert parsed.error_count == 4
+    assert parsed.skipped_count == 5
+    assert parsed.total_tests == 14
+    assert parse_pytest_output("=== 1 error in 0.1s ===").error_count == 1
+
+
+def test_pytest_runner_rejects_oversized_extra_files_before_execution() -> None:
+    """Extra-file count and UTF-8 byte caps fail without calling the sandbox."""
+    fake = _FakeSandbox(
+        ExecutionResult(
+            status=ExecutionStatus.SUCCESS,
+            exit_code=0,
+            stdout="",
+            stderr="",
+            duration_seconds=0.1,
+        )
+    )
+    runner = PytestTestRunner(
+        sandbox=fake,
+        max_extra_files=1,
+        max_extra_bytes=3,
+    )
+
+    too_many = runner.run_self_test(
+        "def f(): pass",
+        "def test_f(): pass",
+        extra_files={"one.py": "1", "two.py": "2"},
+    )
+    too_large = runner.run_self_test(
+        "def f(): pass",
+        "def test_f(): pass",
+        extra_files={"helper.py": "éé"},
+    )
+
+    assert too_many.execution.status == ExecutionStatus.INTERNAL_ERROR
+    assert "maximum of 1 files" in (too_many.execution.error_message or "")
+    assert too_large.execution.status == ExecutionStatus.INTERNAL_ERROR
+    assert "decoded UTF-8 bytes" in (too_large.execution.error_message or "")
+    assert fake.last_files == {}
+
+
+def test_problem_catalog_skips_malformed_entries(tmp_path, caplog) -> None:
+    """A broken challenge entry should not prevent listing valid challenges."""
+    import json
+
+    valid = tmp_path / "valid"
+    valid.mkdir()
+    (valid / "problem.json").write_text(
+        json.dumps(
+            {
+                "id": "valid",
+                "title": "Valid",
+                "difficulty": "easy",
+                "description": "Works",
+                "starter_code": "pass",
+            }
+        ),
+        encoding="utf-8",
+    )
+    (valid / "test_solution.py").write_text("def test_ok(): pass", encoding="utf-8")
+    malformed = tmp_path / "malformed"
+    malformed.mkdir()
+    (malformed / "problem.json").write_text("{broken", encoding="utf-8")
+    (malformed / "test_solution.py").write_text("", encoding="utf-8")
+    missing_key = tmp_path / "missing-key"
+    missing_key.mkdir()
+    (missing_key / "problem.json").write_text('{"id":"missing"}', encoding="utf-8")
+    (missing_key / "test_solution.py").write_text("", encoding="utf-8")
+
+    with caplog.at_level(logging.WARNING):
+        catalog = ProblemCatalog(problems_dir=tmp_path)
+        assert [problem.id for problem in catalog.list_problems()] == ["valid"]
+        assert catalog.get_problem("valid").title == "Valid"
+    assert "Skipping malformed challenge entry" in caplog.text
+    with pytest.raises(ProblemNotFoundError):
+        catalog.get_problem("malformed")
 
 
 def test_pytest_runner_classifies_exit_code_5_zero_tests() -> None:
@@ -198,3 +293,31 @@ def test_session_tracker_loop_guardrail_and_test_integrity() -> None:
     fb3 = tracker.record("self_test:demo", attempt3)
     assert fb3.consecutive_failures == 0
     assert fb3.loop_warning is None
+
+
+def test_session_tracker_bounds_retained_task_state() -> None:
+    tracker = SessionTracker(max_tracked_tasks=2)
+    passing_result = TestRunResult(
+        mode=TestMode.SELF_TEST,
+        problem_id=None,
+        execution=ExecutionResult(
+            status=ExecutionStatus.SUCCESS,
+            exit_code=0,
+            stdout="",
+            stderr="",
+            duration_seconds=0.0,
+        ),
+        passed_tests=["test_ok"],
+        failed_tests=[],
+        errored_tests=[],
+        passed_count=1,
+        failed_count=0,
+        error_count=0,
+        total_tests=1,
+    )
+
+    for task in ("task-one", "task-two", "task-three"):
+        tracker.record(task, passing_result)
+
+    assert len(tracker._tasks) == 2
+    assert list(tracker._tasks) == ["task-two", "task-three"]
