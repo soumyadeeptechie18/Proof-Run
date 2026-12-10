@@ -11,6 +11,8 @@ from sandbox_mcp.problems import ProblemCatalog, ProblemNotFoundError
 class TestMode(str, Enum):
     """Supported unit-testing modes."""
 
+    __test__ = False
+
     SELF_TEST = "self_test"
     FIXED_TESTS = "fixed_tests"
 
@@ -93,6 +95,8 @@ class ParsedPytestOutput:
 @dataclass(frozen=True)
 class TestRunResult:
     """Complete result from a dual-mode pytest execution inside the sandbox."""
+
+    __test__ = False
 
     mode: TestMode
     problem_id: str | None

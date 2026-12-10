@@ -170,7 +170,12 @@ class DockerSandboxRunner:
         version = info.stdout.strip() or "unknown"
         return True, f"Docker {version} ready with image '{self.config.image}'."
 
-    def run(self, files: dict[str, str], command: list[str]) -> ExecutionResult:
+    def run(
+        self,
+        files: dict[str, str],
+        command: list[str],
+        timeout_seconds: float | None = None,
+    ) -> ExecutionResult:
         """Stage files in a temp folder and execute command inside a fresh container."""
         if not command:
             return ExecutionResult(
@@ -182,6 +187,11 @@ class DockerSandboxRunner:
                 error_message="No command was provided to execute in the sandbox.",
             )
 
+        effective_timeout = (
+            max(0.1, float(timeout_seconds))
+            if timeout_seconds is not None
+            else self.config.timeout_seconds
+        )
         start_time = time.monotonic()
         container_name = f"sandbox-run-{uuid.uuid4().hex[:12]}"
 
@@ -191,7 +201,13 @@ class DockerSandboxRunner:
             ) as tmp_dir:
                 workspace = Path(tmp_dir)
                 self._stage_files(workspace, files)
-                return self._execute_container(container_name, workspace, command, start_time)
+                return self._execute_container(
+                    container_name,
+                    workspace,
+                    command,
+                    start_time,
+                    timeout_seconds=effective_timeout,
+                )
         except ValueError as exc:
             return ExecutionResult(
                 status=ExecutionStatus.INTERNAL_ERROR,
@@ -234,8 +250,12 @@ class DockerSandboxRunner:
         workspace: Path,
         command: list[str],
         start_time: float,
+        timeout_seconds: float | None = None,
     ) -> ExecutionResult:
         """Run the Docker container, enforce timeout/output caps, and always clean up."""
+        effective_timeout = (
+            timeout_seconds if timeout_seconds is not None else self.config.timeout_seconds
+        )
         docker_cmd = build_docker_run_command(
             container_name=container_name,
             host_workspace=workspace,
@@ -275,7 +295,7 @@ class DockerSandboxRunner:
         timed_out = False
         oom_killed = False
         try:
-            woke_up = wakeup_event.wait(timeout=self.config.timeout_seconds)
+            woke_up = wakeup_event.wait(timeout=effective_timeout)
             if not woke_up:
                 timed_out = True
                 self._force_remove_container(container_name)
@@ -312,6 +332,7 @@ class DockerSandboxRunner:
             oom_killed=oom_killed,
             stdout_trunc=stdout_trunc,
             stderr_trunc=stderr_trunc,
+            timeout_seconds=effective_timeout,
         )
 
     def _build_result(
@@ -326,8 +347,12 @@ class DockerSandboxRunner:
         oom_killed: bool,
         stdout_trunc: bool,
         stderr_trunc: bool,
+        timeout_seconds: float | None = None,
     ) -> ExecutionResult:
         """Classify raw process signals into a clear ExecutionResult."""
+        effective_timeout = (
+            timeout_seconds if timeout_seconds is not None else self.config.timeout_seconds
+        )
         if timed_out:
             return ExecutionResult(
                 status=ExecutionStatus.TIMEOUT,
@@ -339,7 +364,7 @@ class DockerSandboxRunner:
                 stdout_truncated=stdout_trunc,
                 stderr_truncated=stderr_trunc,
                 error_message=(
-                    f"Execution timed out after {self.config.timeout_seconds}s "
+                    f"Execution timed out after {effective_timeout}s "
                     "(possible infinite loop)."
                 ),
             )
@@ -452,12 +477,15 @@ class DockerSandboxRunner:
     @staticmethod
     def _force_remove_container(container_name: str) -> None:
         """Best-effort removal of a container so timed-out runs never leave orphans."""
-        try:
-            subprocess.run(
-                ["docker", "rm", "-f", container_name],
-                capture_output=True,
-                text=True,
-                timeout=5,
-            )
-        except (subprocess.SubprocessError, OSError):
-            pass
+        for _ in range(2):
+            try:
+                removed = subprocess.run(
+                    ["docker", "rm", "-f", container_name],
+                    capture_output=True,
+                    text=True,
+                    timeout=5,
+                )
+                if removed.returncode == 0:
+                    return
+            except (subprocess.SubprocessError, OSError):
+                pass

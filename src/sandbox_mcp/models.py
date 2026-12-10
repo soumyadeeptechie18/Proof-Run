@@ -20,6 +20,18 @@ class ExecutionStatus(str, Enum):
 
 
 @dataclass(frozen=True)
+class ActiveTargetState:
+    """Active target code metadata tracked per task_id."""
+
+    task_id: str
+    active_code: str | None = None
+    active_filename: str = "solution.py"
+    active_entrypoint: str | None = None
+    problem_id: str | None = None
+    active_test_code: str | None = None
+
+
+@dataclass(frozen=True)
 class SandboxConfig:
     """Strict resource and isolation limits enforced on each container run."""
 

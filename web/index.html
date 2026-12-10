@@ -3,430 +3,1770 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>Live Code Sandbox</title>
+  <title>ProofRun · Live Code Sandbox</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;600&display=swap" rel="stylesheet">
   <style>
     :root {
       color-scheme: dark;
-      --bg: #0b1020;
-      --panel: #121a2d;
-      --panel-raised: #18233b;
-      --line: #283550;
-      --text: #e7edf8;
-      --muted: #9eacc4;
-      --accent: #6ee7c2;
-      --danger: #ff8e9b;
-      --warning: #ffd37b;
+      --bg: #0B0F17;
+      --card: #111827;
+      --card-elevated: #161F30;
+      --border: #1F2937;
+      --border-strong: #374151;
+      --text: #F3F4F6;
+      --text-secondary: #9CA3AF;
+      --text-muted: #6B7280;
+      --pass: #10B981;
+      --pass-bg: rgba(16, 185, 129, 0.12);
+      --pass-border: rgba(16, 185, 129, 0.35);
+      --fail: #EF4444;
+      --fail-bg: rgba(239, 68, 68, 0.12);
+      --fail-border: rgba(239, 68, 68, 0.38);
+      --warn: #F59E0B;
+      --warn-bg: rgba(245, 158, 11, 0.12);
+      --warn-border: rgba(245, 158, 11, 0.38);
+      --accent: #38BDF8;
+      --font-sans: "Inter", -apple-system, BlinkMacSystemFont, "Segoe UI", system-ui, sans-serif;
+      --font-mono: "JetBrains Mono", ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
     }
+
     * { box-sizing: border-box; }
-    body { margin: 0; background: var(--bg); color: var(--text); font: 14px/1.5 system-ui, sans-serif; }
+    html, body { height: 100%; }
+    body {
+      margin: 0;
+      background: var(--bg);
+      color: var(--text);
+      font-family: var(--font-sans);
+      font-size: 13.5px;
+      line-height: 1.55;
+      display: flex;
+      flex-direction: column;
+      overflow: hidden;
+    }
+
     button, select, textarea { font: inherit; }
-    button { cursor: pointer; color: var(--text); background: #243451; border: 1px solid #405375; border-radius: 8px; padding: 8px 11px; }
-    button:hover { border-color: var(--accent); }
-    button:disabled { opacity: .5; cursor: wait; }
-    header { height: 62px; display: flex; align-items: center; justify-content: space-between; padding: 0 20px; border-bottom: 1px solid var(--line); background: #0e1628; }
-    header strong { font-size: 16px; }
-    header small, .muted { color: var(--muted); }
-    .layout { min-height: calc(100vh - 62px); display: grid; grid-template-columns: minmax(340px, 1fr) minmax(380px, 1fr); gap: 12px; padding: 12px; }
-    .pane { background: var(--panel); border: 1px solid var(--line); border-radius: 12px; min-width: 0; overflow: hidden; }
-    .left { display: flex; flex-direction: column; min-height: calc(100vh - 86px); }
-    .section { padding: 14px; border-bottom: 1px solid var(--line); }
-    .section h2, .section h3 { margin: 0 0 8px; font-size: 14px; }
-    .challenge-top { display: grid; grid-template-columns: 1fr auto; gap: 8px; align-items: center; }
-    select { color: var(--text); background: #0e1628; border: 1px solid var(--line); border-radius: 7px; padding: 8px; width: 100%; }
-    .challenge-description { white-space: pre-wrap; color: #c8d3e6; margin: 9px 0; }
-    pre, code { font: 12px/1.55 ui-monospace, SFMono-Regular, Consolas, monospace; }
-    pre { white-space: pre-wrap; overflow-wrap: anywhere; background: #0a1020; border: 1px solid #222f48; border-radius: 8px; padding: 10px; margin: 6px 0; max-height: 230px; overflow: auto; }
-    .test-tags { display: flex; gap: 5px; flex-wrap: wrap; }
-    .tag { padding: 2px 7px; border-radius: 99px; background: #263650; color: #c5d5ef; font-size: 11px; }
-    .quick-prompts { display: flex; gap: 6px; flex-wrap: wrap; }
-    .quick-prompts button { font-size: 12px; padding: 6px 8px; }
-    .conversation { flex: 1; min-height: 180px; overflow: auto; padding: 14px; }
-    .bubble { margin: 0 0 12px; max-width: 94%; padding: 10px 12px; border: 1px solid var(--line); border-radius: 10px; white-space: pre-wrap; overflow-wrap: anywhere; }
-    .bubble.user { margin-left: auto; background: #203251; }
-    .bubble.assistant { background: #111b2d; }
-    .bubble.tool { background: #18233b; color: var(--muted); font-size: 12px; }
-    .composer { padding: 12px; border-top: 1px solid var(--line); }
-    textarea { resize: vertical; min-height: 86px; width: 100%; background: #0a1020; color: var(--text); border: 1px solid var(--line); border-radius: 8px; padding: 10px; }
-    .compose-actions { display: flex; justify-content: space-between; gap: 8px; margin-top: 8px; align-items: center; }
-    .primary { color: #05251e; background: var(--accent); border-color: var(--accent); font-weight: 700; }
-    .right { display: flex; flex-direction: column; min-height: calc(100vh - 86px); }
-    .right-title { display: flex; align-items: center; justify-content: space-between; padding: 14px; border-bottom: 1px solid var(--line); }
-    .right-title h2 { margin: 0; font-size: 15px; }
-    .health { font-size: 12px; color: var(--muted); }
-    .cards { overflow: auto; padding: 12px; display: flex; flex-direction: column; gap: 10px; }
-    .execution-card { border: 1px solid var(--line); background: #10182a; border-radius: 10px; overflow: hidden; }
-    .card-head { display: flex; justify-content: space-between; gap: 8px; align-items: center; padding: 10px 12px; background: var(--panel-raised); }
-    .card-head strong { font-size: 13px; }
-    .status { color: var(--accent); font-size: 12px; }
-    .status.failed, .error-text { color: var(--danger); }
-    .warning { color: var(--warning); }
-    .metrics { display: flex; flex-wrap: wrap; gap: 6px; padding: 8px 12px; }
-    details { border-top: 1px solid var(--line); padding: 8px 12px; }
-    summary { cursor: pointer; color: #c4d2e8; font-size: 12px; }
-    details pre { max-height: 260px; }
-    .diff-added { color: #91efbd; }
-    .diff-removed { color: #ff9aa5; }
-    .empty { color: var(--muted); text-align: center; padding: 28px 16px; }
-    @media (max-width: 850px) {
-      .layout { grid-template-columns: 1fr; }
-      .left, .right { min-height: 70vh; }
-      header { padding: 0 12px; }
+    button {
+      cursor: pointer;
+      color: var(--text);
+      background: var(--card-elevated);
+      border: 1px solid var(--border-strong);
+      border-radius: 7px;
+      padding: 6px 11px;
+      font-size: 12.5px;
+      font-weight: 500;
+      transition: border-color 0.15s ease, background 0.15s ease, opacity 0.15s ease;
+    }
+    button:hover:not(:disabled) {
+      border-color: #4B5563;
+      background: #1E293B;
+    }
+    button:disabled {
+      opacity: 0.45;
+      cursor: not-allowed;
+    }
+
+    /* Top Bar */
+    .topbar {
+      height: 52px;
+      flex-shrink: 0;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      padding: 0 18px;
+      background: #0D131F;
+      border-bottom: 1px solid var(--border);
+    }
+    .brand {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      font-weight: 600;
+      font-size: 14.5px;
+      letter-spacing: -0.01em;
+    }
+    .brand-mark {
+      width: 24px;
+      height: 24px;
+      border-radius: 6px;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      background: var(--pass-bg);
+      border: 1px solid var(--pass-border);
+      color: var(--pass);
+      font-family: var(--font-mono);
+      font-size: 12px;
+      font-weight: 600;
+    }
+    .topbar-meta {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      flex-wrap: wrap;
+    }
+    .pill {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      padding: 4px 10px;
+      border-radius: 999px;
+      background: var(--card);
+      border: 1px solid var(--border);
+      font-size: 12px;
+      color: var(--text-secondary);
+      white-space: nowrap;
+    }
+    .pill-mono {
+      font-family: var(--font-mono);
+      font-size: 11.5px;
+    }
+    .dot {
+      width: 7px;
+      height: 7px;
+      border-radius: 50%;
+      background: var(--text-muted);
+      flex-shrink: 0;
+    }
+    .status-ready {
+      color: var(--pass);
+      background: var(--pass-bg);
+      border-color: var(--pass-border);
+    }
+    .status-ready .dot { background: var(--pass); }
+    .status-offline {
+      color: var(--fail);
+      background: var(--fail-bg);
+      border-color: var(--fail-border);
+    }
+    .status-offline .dot { background: var(--fail); }
+    .status-missing {
+      color: var(--warn);
+      background: var(--warn-bg);
+      border-color: var(--warn-border);
+    }
+    .status-missing .dot { background: var(--warn); }
+
+    /* Workspace 55% / 45% split */
+    .workspace {
+      flex: 1;
+      min-height: 0;
+      display: grid;
+      grid-template-columns: 55fr 45fr;
+      gap: 12px;
+      padding: 12px;
+    }
+    .pane {
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      display: flex;
+      flex-direction: column;
+      min-width: 0;
+      min-height: 0;
+      overflow: hidden;
+    }
+
+    /* Left Pane: Collapsible Challenge Bar */
+    .challenge-bar {
+      border-bottom: 1px solid var(--border);
+      background: #0F1624;
+      flex-shrink: 0;
+    }
+    .challenge-row {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      padding: 8px 12px;
+    }
+    .challenge-row select {
+      flex: 1;
+      min-width: 0;
+      background: var(--bg);
+      color: var(--text);
+      border: 1px solid var(--border);
+      border-radius: 6px;
+      padding: 5px 9px;
+      font-size: 12.5px;
+    }
+    .challenge-row select:focus {
+      outline: none;
+      border-color: var(--pass);
+    }
+    .btn-ghost {
+      background: transparent;
+      border-color: var(--border);
+      color: var(--text-secondary);
+      padding: 5px 9px;
+    }
+    .btn-ghost:hover:not(:disabled) {
+      color: var(--text);
+      background: var(--card-elevated);
+    }
+    .challenge-drawer {
+      padding: 10px 12px 12px;
+      border-top: 1px solid var(--border);
+      max-height: 250px;
+      overflow-y: auto;
+      background: #0D1320;
+    }
+    .challenge-drawer[hidden] { display: none; }
+    .challenge-meta-head {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      margin-bottom: 6px;
+    }
+    .challenge-meta-head h3 {
+      margin: 0;
+      font-size: 13px;
+      font-weight: 600;
+    }
+    .challenge-desc {
+      color: var(--text-secondary);
+      font-size: 12.5px;
+      white-space: pre-wrap;
+      margin: 0 0 8px;
+    }
+    .tag-row {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 5px;
+      margin-bottom: 8px;
+    }
+    .mini-tag {
+      font-family: var(--font-mono);
+      font-size: 11px;
+      padding: 2px 7px;
+      border-radius: 5px;
+      background: var(--card-elevated);
+      border: 1px solid var(--border);
+      color: var(--text-secondary);
+    }
+    .drawer-actions {
+      display: flex;
+      gap: 8px;
+      margin-top: 8px;
+    }
+
+    /* Conversation Feed */
+    .conversation {
+      flex: 1;
+      min-height: 0;
+      overflow-y: auto;
+      padding: 14px;
+      display: flex;
+      flex-direction: column;
+      gap: 12px;
+    }
+    .empty-state {
+      margin: auto;
+      text-align: center;
+      max-width: 380px;
+      color: var(--text-muted);
+      padding: 24px 12px;
+    }
+    .empty-state strong {
+      display: block;
+      color: var(--text-secondary);
+      margin-bottom: 4px;
+      font-weight: 600;
+    }
+    .msg {
+      max-width: 92%;
+      border-radius: 9px;
+      padding: 10px 13px;
+      border: 1px solid var(--border);
+      overflow-wrap: anywhere;
+    }
+    .msg.user {
+      align-self: flex-end;
+      background: #172338;
+      border-color: #263856;
+      color: var(--text);
+    }
+    .msg.user .intent-tag {
+      display: inline-flex;
+      align-items: center;
+      gap: 5px;
+      font-size: 11px;
+      font-family: var(--font-mono);
+      color: var(--pass);
+      margin-right: 6px;
+    }
+    .msg.assistant {
+      align-self: flex-start;
+      background: #0F1623;
+      border-color: var(--border);
+      width: 100%;
+      max-width: 100%;
+    }
+    .msg.system-note {
+      align-self: flex-start;
+      background: transparent;
+      border-color: var(--border);
+      color: var(--text-secondary);
+      font-size: 12px;
+      padding: 6px 10px;
+      font-family: var(--font-mono);
+    }
+    .msg.system-note.error {
+      border-color: var(--fail-border);
+      background: var(--fail-bg);
+      color: #FCA5A5;
+    }
+
+    /* Markdown inside assistant messages */
+    .md p { margin: 0 0 8px; }
+    .md p:last-child { margin-bottom: 0; }
+    .md h1, .md h2, .md h3 {
+      margin: 10px 0 6px;
+      font-size: 13.5px;
+      font-weight: 600;
+      color: var(--text);
+    }
+    .md h1:first-child, .md h2:first-child, .md h3:first-child { margin-top: 0; }
+    .md ul, .md ol {
+      margin: 4px 0 8px;
+      padding-left: 20px;
+    }
+    .md li { margin: 2px 0; }
+    .md code {
+      font-family: var(--font-mono);
+      font-size: 12px;
+      background: #1A2436;
+      border: 1px solid var(--border);
+      padding: 1px 5px;
+      border-radius: 4px;
+      color: #E5E7EB;
+    }
+    .code-block {
+      margin: 8px 0;
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      overflow: hidden;
+      background: var(--bg);
+    }
+    .code-block:last-child { margin-bottom: 0; }
+    .code-head {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 5px 10px;
+      background: #141C2B;
+      border-bottom: 1px solid var(--border);
+      font-family: var(--font-mono);
+      font-size: 11px;
+      color: var(--text-secondary);
+    }
+    .copy-btn {
+      padding: 2px 8px;
+      font-size: 11px;
+      border-radius: 5px;
+      background: var(--card);
+      border: 1px solid var(--border-strong);
+      color: var(--text-secondary);
+    }
+    .copy-btn:hover { color: var(--text); }
+    .code-block pre {
+      margin: 0;
+      padding: 10px 12px;
+      overflow-x: auto;
+      font-family: var(--font-mono);
+      font-size: 12px;
+      line-height: 1.5;
+      color: #E5E7EB;
+    }
+    .code-block pre code {
+      background: none;
+      border: none;
+      padding: 0;
+      font-size: inherit;
+    }
+
+    /* Live Sandbox Indicator */
+    .exec-indicator {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      padding: 7px 14px;
+      border-top: 1px solid var(--border);
+      background: rgba(16, 185, 129, 0.06);
+      color: var(--pass);
+      font-family: var(--font-mono);
+      font-size: 12px;
+      flex-shrink: 0;
+    }
+    .exec-indicator[hidden] { display: none; }
+    .pulse-dot {
+      width: 8px;
+      height: 8px;
+      border-radius: 50%;
+      background: var(--pass);
+      animation: pulse 1.2s ease-in-out infinite;
+    }
+    @keyframes pulse {
+      0%, 100% { opacity: 1; transform: scale(1); }
+      50% { opacity: 0.35; transform: scale(0.8); }
+    }
+
+    /* Intent Pills & Composer */
+    .composer-wrap {
+      border-top: 1px solid var(--border);
+      background: #0F1624;
+      padding: 10px 12px 12px;
+      flex-shrink: 0;
+    }
+    .target-bar {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      margin-bottom: 8px;
+    }
+    .target-pill {
+      max-width: 100%;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+    .target-pill.is-active {
+      color: var(--accent);
+      background: rgba(56, 189, 248, 0.1);
+      border-color: rgba(56, 189, 248, 0.35);
+    }
+    .target-pill.is-empty {
+      color: var(--text-muted);
+      background: var(--bg);
+      border-color: var(--border);
+    }
+    .intent-pills {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      flex-wrap: wrap;
+      margin-bottom: 8px;
+    }
+    .intent-label {
+      font-size: 11px;
+      color: var(--text-muted);
+      text-transform: uppercase;
+      letter-spacing: 0.05em;
+      margin-right: 2px;
+    }
+    .intent-pill {
+      padding: 4px 9px;
+      font-size: 11.5px;
+      border-radius: 999px;
+      background: var(--card);
+      border: 1px solid var(--border-strong);
+      color: var(--text-secondary);
+    }
+    .intent-pill:hover:not(:disabled) {
+      color: var(--text);
+      border-color: var(--pass);
+      background: var(--pass-bg);
+    }
+    .composer-box {
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+    }
+    .composer-box textarea {
+      width: 100%;
+      min-height: 68px;
+      max-height: 180px;
+      resize: vertical;
+      background: var(--bg);
+      color: var(--text);
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 9px 11px;
+      font-size: 13px;
+      line-height: 1.45;
+    }
+    .composer-box textarea:focus {
+      outline: none;
+      border-color: var(--pass);
+    }
+    .composer-footer {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+    }
+    .task-meta {
+      font-family: var(--font-mono);
+      font-size: 11px;
+      color: var(--text-muted);
+    }
+    .composer-buttons {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+    .btn-primary {
+      background: var(--pass);
+      border-color: var(--pass);
+      color: #052E16;
+      font-weight: 600;
+      padding: 6px 14px;
+    }
+    .btn-primary:hover:not(:disabled) {
+      background: #34D399;
+      border-color: #34D399;
+    }
+    .btn-stop {
+      background: var(--fail-bg);
+      border-color: var(--fail-border);
+      color: var(--fail);
+      font-weight: 600;
+      padding: 6px 14px;
+    }
+    .btn-stop:hover:not(:disabled) {
+      background: rgba(239, 68, 68, 0.22);
+      border-color: var(--fail);
+    }
+    .btn-stop[hidden], .btn-primary[hidden] { display: none; }
+
+    /* Right Pane: Execution Telemetry */
+    .pane-header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      padding: 10px 14px;
+      border-bottom: 1px solid var(--border);
+      background: #0F1624;
+      flex-shrink: 0;
+    }
+    .pane-title {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+    .pane-title h2 {
+      margin: 0;
+      font-size: 13.5px;
+      font-weight: 600;
+    }
+    .cards-feed {
+      flex: 1;
+      min-height: 0;
+      overflow-y: auto;
+      padding: 12px;
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+    }
+    .exec-card {
+      background: #0E1420;
+      border: 1px solid var(--border);
+      border-radius: 9px;
+      overflow: hidden;
+      flex-shrink: 0;
+    }
+    .exec-card.is-pass { border-left: 3px solid var(--pass); }
+    .exec-card.is-fail { border-left: 3px solid var(--fail); }
+    .exec-card-head {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      padding: 9px 12px;
+      background: #141C2B;
+      border-bottom: 1px solid var(--border);
+    }
+    .exec-card-title {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      min-width: 0;
+      flex-wrap: wrap;
+    }
+    .tool-name {
+      font-family: var(--font-mono);
+      font-size: 12.5px;
+      font-weight: 600;
+      color: var(--text);
+    }
+    .mode-badge {
+      font-family: var(--font-mono);
+      font-size: 11px;
+      padding: 1px 6px;
+      border-radius: 4px;
+      background: var(--card);
+      border: 1px solid var(--border-strong);
+      color: var(--text-secondary);
+    }
+    .status-badge {
+      font-family: var(--font-mono);
+      font-size: 11px;
+      font-weight: 600;
+      padding: 2px 8px;
+      border-radius: 999px;
+      text-transform: uppercase;
+      letter-spacing: 0.03em;
+      flex-shrink: 0;
+    }
+    .status-badge.pass {
+      color: var(--pass);
+      background: var(--pass-bg);
+      border: 1px solid var(--pass-border);
+    }
+    .status-badge.fail {
+      color: var(--fail);
+      background: var(--fail-bg);
+      border: 1px solid var(--fail-border);
+    }
+    .exec-metrics {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 6px;
+      padding: 8px 12px;
+      border-bottom: 1px solid var(--border);
+    }
+    .metric-chip {
+      font-family: var(--font-mono);
+      font-size: 11px;
+      padding: 2px 7px;
+      border-radius: 5px;
+      background: var(--card);
+      border: 1px solid var(--border);
+      color: var(--text-secondary);
+    }
+    .metric-chip.diff-chip {
+      color: #93C5FD;
+      border-color: rgba(56, 189, 248, 0.3);
+      background: rgba(56, 189, 248, 0.08);
+    }
+    .test-badges {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 5px;
+      padding: 8px 12px;
+      border-bottom: 1px solid var(--border);
+    }
+    .test-badge {
+      font-family: var(--font-mono);
+      font-size: 11px;
+      padding: 2px 7px;
+      border-radius: 5px;
+      display: inline-flex;
+      align-items: center;
+      gap: 4px;
+    }
+    .test-badge.pass {
+      color: var(--pass);
+      background: var(--pass-bg);
+      border: 1px solid var(--pass-border);
+    }
+    .test-badge.fail {
+      color: var(--fail);
+      background: var(--fail-bg);
+      border: 1px solid var(--fail-border);
+    }
+    .callout {
+      margin: 8px 12px;
+      padding: 8px 10px;
+      border-radius: 7px;
+      font-size: 12px;
+      line-height: 1.45;
+      white-space: pre-wrap;
+    }
+    .callout-title {
+      display: block;
+      font-family: var(--font-mono);
+      font-size: 11px;
+      font-weight: 600;
+      text-transform: uppercase;
+      margin-bottom: 3px;
+    }
+    .callout.warn {
+      background: var(--warn-bg);
+      border: 1px solid var(--warn-border);
+      color: #FCD34D;
+    }
+    .callout.alert {
+      background: var(--fail-bg);
+      border: 1px solid var(--fail-border);
+      color: #FCA5A5;
+    }
+
+    details.card-section {
+      border-top: 1px solid var(--border);
+    }
+    details.card-section:first-of-type {
+      border-top: none;
+    }
+    details.card-section summary {
+      cursor: pointer;
+      padding: 7px 12px;
+      font-family: var(--font-mono);
+      font-size: 11.5px;
+      color: var(--text-secondary);
+      user-select: none;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+    }
+    details.card-section summary:hover {
+      background: rgba(255, 255, 255, 0.02);
+      color: var(--text);
+    }
+    details.card-section pre {
+      margin: 0;
+      padding: 9px 12px;
+      background: var(--bg);
+      border-top: 1px solid var(--border);
+      font-family: var(--font-mono);
+      font-size: 11.5px;
+      line-height: 1.5;
+      max-height: 240px;
+      overflow: auto;
+      white-space: pre-wrap;
+      overflow-wrap: anywhere;
+      color: #D1D5DB;
+    }
+    .diff-line-add {
+      display: block;
+      background: rgba(16, 185, 129, 0.14);
+      color: #6EE7B7;
+    }
+    .diff-line-del {
+      display: block;
+      background: rgba(239, 68, 68, 0.14);
+      color: #FCA5A5;
+    }
+    .diff-line-ctx {
+      display: block;
+      color: #9CA3AF;
+    }
+
+    @media (max-width: 960px) {
+      body { overflow: auto; }
+      .workspace {
+        grid-template-columns: 1fr;
+        overflow: visible;
+      }
+      .pane { min-height: 62vh; }
     }
   </style>
 </head>
 <body>
-  <header>
-    <strong>◈ Live Code Sandbox</strong>
-    <small id="model-indicator">Connecting…</small>
+  <header class="topbar">
+    <div class="brand">
+      <span class="brand-mark">&gt;_</span>
+      <span>ProofRun · Live Code Sandbox</span>
+    </div>
+    <div class="topbar-meta">
+      <span id="model-pill" class="pill pill-mono">Model: checking…</span>
+      <span id="health-badge" class="pill"><span class="dot"></span><span id="health-text">Checking Docker…</span></span>
+    </div>
   </header>
-  <main class="layout">
-    <section class="pane left" aria-label="Tutor chat and challenge inspector">
-      <div class="section">
-        <div class="challenge-top">
-          <div>
-            <h2>Challenge inspector</h2>
-            <select id="problem-select" aria-label="Select a fixed-tests challenge">
-              <option value="">Choose a locked challenge…</option>
-            </select>
+
+  <main class="workspace">
+    <!-- Left Pane (55%): Chat + Collapsible Challenge Drawer -->
+    <section class="pane" aria-label="Chat workspace">
+      <div class="challenge-bar">
+        <div class="challenge-row">
+          <select id="problem-select" aria-label="Select a challenge">
+            <option value="">Freeform Sandbox (No locked challenge)</option>
+          </select>
+          <button id="challenge-toggle" class="btn-ghost" type="button" aria-expanded="false">Challenge ▾</button>
+          <button id="solve-button" type="button" disabled>Solve</button>
+        </div>
+        <div id="challenge-drawer" class="challenge-drawer" hidden>
+          <div id="challenge-empty" class="challenge-desc" style="margin:0">
+            Select a built-in challenge above to inspect its prompt, locked pytest suite, and starter code.
           </div>
-          <button id="explain-button" type="button" disabled>Explain / solve</button>
-        </div>
-        <div id="challenge-info" class="muted" style="margin-top:8px">Select a fixed_tests challenge to inspect its prompt and locked tests.</div>
-        <div id="starter-wrap" hidden>
-          <h3 id="challenge-title"></h3>
-          <div id="challenge-description" class="challenge-description"></div>
-          <div id="test-names" class="test-tags"></div>
-          <details>
-            <summary>Starter code</summary>
-            <pre id="starter-code"></pre>
-          </details>
-          <button id="use-starter" type="button">Copy starter code to prompt</button>
-        </div>
-      </div>
-      <div class="section">
-        <h2>Quick sandbox demos</h2>
-        <div class="quick-prompts">
-          <button data-prompt="Use run_python in the Docker sandbox to check edge cases for a palindrome function. Print the results for empty text, punctuation-only text, mixed case, and a non-palindrome. Explain what ran.">Edge cases</button>
-          <button data-prompt="Demonstrate a pytest failure-and-fix loop in self_test mode. Start with one intentionally failing test, explain its failure, then fix only the solution and rerun. Use the same task_id throughout and stop if loop_warning appears.">Pytest debug loop</button>
-          <button data-prompt="Use run_python to demonstrate Docker safety by attempting a short network request to example.com. Do not retry if blocked; explain the result and why the sandbox has no network access.">Blocked network</button>
-          <button data-prompt="Use run_python to demonstrate the execution timeout safely with a short infinite loop. Explain that Docker terminates it at the configured timeout; do not retry.">Timeout demo</button>
+          <div id="challenge-details" hidden>
+            <div class="challenge-meta-head">
+              <h3 id="challenge-title"></h3>
+              <span id="challenge-difficulty" class="mini-tag"></span>
+            </div>
+            <p id="challenge-description" class="challenge-desc"></p>
+            <div id="test-names" class="tag-row"></div>
+            <details class="card-section" style="border:1px solid var(--border); border-radius:6px; overflow:hidden;">
+              <summary>Starter code</summary>
+              <pre id="starter-code"></pre>
+            </details>
+            <div class="drawer-actions">
+              <button id="use-starter" type="button">Insert starter into prompt</button>
+            </div>
+          </div>
         </div>
       </div>
+
       <div id="conversation" class="conversation" aria-live="polite">
-        <div class="empty">Ask for help, choose a challenge, or launch a sandbox demo.</div>
-      </div>
-      <form id="chat-form" class="composer">
-        <textarea id="message" placeholder="Ask the tutor to explain, write, and run code…" required></textarea>
-        <div class="compose-actions">
-          <small id="task-indicator" class="muted"></small>
-          <button id="send-button" class="primary" type="submit">Send</button>
+        <div class="empty-state">
+          <strong>ProofRun Workspace Ready</strong>
+          Ask to write, run, or test Python code in Docker, pick a challenge above, or launch an intent below.
         </div>
-      </form>
-    </section>
-    <section class="pane right" aria-label="Live sandbox execution inspector">
-      <div class="right-title">
-        <h2>Sandbox execution</h2>
-        <div><button id="reset-button" type="button">Reset attempts</button> <span id="health" class="health">Checking Docker…</span></div>
       </div>
-      <div id="cards" class="cards">
-        <div class="empty">Tool calls and test attempts appear here as they run.</div>
+
+      <div id="exec-indicator" class="exec-indicator" hidden>
+        <span class="pulse-dot"></span>
+        <span id="exec-indicator-text">Executing in sandbox...</span>
+      </div>
+
+      <div class="composer-wrap">
+        <div class="target-bar">
+          <span id="target-indicator" class="pill pill-mono target-pill is-empty" title="Active code target for Edge Cases and Debug Loop">No target code loaded</span>
+        </div>
+        <div class="intent-pills" aria-label="Quick sandbox intents">
+          <span class="intent-label">Intents</span>
+          <button
+            type="button"
+            class="intent-pill"
+            data-intent="edge_cases"
+            data-label="Edge Cases">
+            Edge Cases
+          </button>
+          <button
+            type="button"
+            class="intent-pill"
+            data-intent="debug_loop"
+            data-label="Debug Loop">
+            Debug Loop
+          </button>
+          <button
+            type="button"
+            class="intent-pill"
+            data-intent="network_block"
+            data-label="Network Block">
+            Network Block
+          </button>
+          <button
+            type="button"
+            class="intent-pill"
+            data-intent="timeout_guard"
+            data-label="Timeout Guard">
+            Timeout Guard
+          </button>
+        </div>
+
+        <form id="chat-form" class="composer-box">
+          <textarea id="message" placeholder="Ask to write, debug, or verify Python code in Docker… (Enter to send, Shift+Enter for newline)" required></textarea>
+          <div class="composer-footer">
+            <span id="task-indicator" class="task-meta"></span>
+            <div class="composer-buttons">
+              <button id="stop-button" class="btn-stop" type="button" hidden>Stop</button>
+              <button id="send-button" class="btn-primary" type="submit">Send</button>
+            </div>
+          </div>
+        </form>
+      </div>
+    </section>
+
+    <!-- Right Pane (45%): Execution Telemetry -->
+    <section class="pane" aria-label="Execution telemetry">
+      <div class="pane-header">
+        <div class="pane-title">
+          <h2>Execution Telemetry</h2>
+          <span id="run-counter" class="mini-tag">0 runs</span>
+        </div>
+        <button id="reset-button" class="btn-ghost" type="button">Reset Attempts</button>
+      </div>
+      <div id="cards" class="cards-feed">
+        <div class="empty-state">
+          <strong>No executions yet</strong>
+          Every <code>run_python</code> and <code>run_tests</code> execution will stream here with exit codes, durations, test badges, and code diffs.
+        </div>
       </div>
     </section>
   </main>
+
   <script>
     const $ = (selector) => document.querySelector(selector);
-    const taskId = `web-${crypto.randomUUID ? crypto.randomUUID() : Date.now()}`;
+    const taskId = `web-${crypto.randomUUID ? crypto.randomUUID().slice(0, 8) : Date.now()}`;
     const history = [];
-    const attempts = [];
+    const executionHistory = [];
+    let problemsCache = [];
     let selectedProblem = "";
+    let activeAbortController = null;
     let assistantBubble = null;
     let assistantText = "";
+    let totalRuns = 0;
 
-    $("#task-indicator").textContent = `Task ${taskId}`;
-    const safeText = (element, text) => { element.textContent = text == null ? "" : String(text); };
+    $("#task-indicator").textContent = `task_id: ${taskId}`;
 
-    function bubble(role, text) {
-      const empty = $("#conversation .empty");
+    function escapeHtml(text) {
+      return String(text ?? "")
+        .replace(/&/g, "&amp;")
+        .replace(/</g, "&lt;")
+        .replace(/>/g, "&gt;")
+        .replace(/"/g, "&quot;")
+        .replace(/'/g, "&#39;");
+    }
+
+    function renderInlineMarkdown(escaped) {
+      const codeSpans = [];
+      let text = escaped.replace(/`([^`\n]+)`/g, (_, code) => {
+        const idx = codeSpans.length;
+        codeSpans.push(`<code>${code}</code>`);
+        return `\u0000CODE${idx}\u0000`;
+      });
+      text = text.replace(/\*\*([^*]+)\*\*/g, "<strong>$1</strong>");
+      text = text.replace(/(^|[^*])\*([^*\n]+)\*/g, "$1<em>$2</em>");
+      text = text.replace(/\u0000CODE(\d+)\u0000/g, (_, i) => codeSpans[Number(i)]);
+      return text;
+    }
+
+    function renderMarkdownBlock(rawText) {
+      const blocks = [];
+      const text = String(rawText ?? "").replace(/\r\n/g, "\n");
+      const tokenText = text.replace(/```([a-zA-Z0-9_+-]*)\n([\s\S]*?)```/g, (_, lang, code) => {
+        const idx = blocks.length;
+        blocks.push({ lang: lang || "text", code: code.replace(/\n$/, "") });
+        return `\n\u0000BLOCK${idx}\u0000\n`;
+      });
+
+      const lines = tokenText.split("\n");
+      const htmlParts = [];
+      let inUl = false;
+      let inOl = false;
+      let paraLines = [];
+
+      const flushPara = () => {
+        if (!paraLines.length) return;
+        const joined = paraLines.map(line => renderInlineMarkdown(escapeHtml(line))).join("<br>");
+        htmlParts.push(`<p>${joined}</p>`);
+        paraLines = [];
+      };
+      const closeLists = () => {
+        if (inUl) { htmlParts.push("</ul>"); inUl = false; }
+        if (inOl) { htmlParts.push("</ol>"); inOl = false; }
+      };
+
+      for (const line of lines) {
+        const blockMatch = line.trim().match(/^\u0000BLOCK(\d+)\u0000$/);
+        if (blockMatch) {
+          flushPara();
+          closeLists();
+          const b = blocks[Number(blockMatch[1])];
+          const escapedCode = escapeHtml(b.code);
+          const encodedRaw = encodeURIComponent(b.code);
+          htmlParts.push(
+            `<div class="code-block">` +
+              `<div class="code-head"><span>${escapeHtml(b.lang)}</span>` +
+              `<button type="button" class="copy-btn" data-copy="${encodedRaw}">Copy</button></div>` +
+              `<pre><code>${escapedCode}</code></pre>` +
+            `</div>`
+          );
+          continue;
+        }
+        if (!line.trim()) {
+          flushPara();
+          closeLists();
+          continue;
+        }
+        const headingMatch = line.match(/^(#{1,3})\s+(.+)$/);
+        if (headingMatch) {
+          flushPara();
+          closeLists();
+          const level = headingMatch[1].length;
+          htmlParts.push(`<h${level}>${renderInlineMarkdown(escapeHtml(headingMatch[2]))}</h${level}>`);
+          continue;
+        }
+        const ulMatch = line.match(/^\s*[-*]\s+(.+)$/);
+        if (ulMatch) {
+          flushPara();
+          if (inOl) { htmlParts.push("</ol>"); inOl = false; }
+          if (!inUl) { htmlParts.push("<ul>"); inUl = true; }
+          htmlParts.push(`<li>${renderInlineMarkdown(escapeHtml(ulMatch[1]))}</li>`);
+          continue;
+        }
+        const olMatch = line.match(/^\s*\d+\.\s+(.+)$/);
+        if (olMatch) {
+          flushPara();
+          if (inUl) { htmlParts.push("</ul>"); inUl = false; }
+          if (!inOl) { htmlParts.push("<ol>"); inOl = true; }
+          htmlParts.push(`<li>${renderInlineMarkdown(escapeHtml(olMatch[1]))}</li>`);
+          continue;
+        }
+        closeLists();
+        paraLines.push(line);
+      }
+      flushPara();
+      closeLists();
+      return htmlParts.join("");
+    }
+
+    $("#conversation").addEventListener("click", async (event) => {
+      const btn = event.target.closest(".copy-btn");
+      if (!btn) return;
+      const text = decodeURIComponent(btn.dataset.copy || "");
+      try {
+        await navigator.clipboard.writeText(text);
+        btn.textContent = "Copied!";
+        setTimeout(() => { btn.textContent = "Copy"; }, 1400);
+      } catch {
+        btn.textContent = "Failed";
+      }
+    });
+
+    function scrollConversation() {
+      const el = $("#conversation");
+      el.scrollTop = el.scrollHeight;
+    }
+
+    function addUserBubble(labelText, isIntent = false) {
+      const empty = $("#conversation .empty-state");
       if (empty) empty.remove();
       const node = document.createElement("div");
-      node.className = `bubble ${role}`;
-      node.textContent = text || "";
+      node.className = "msg user";
+      if (isIntent) {
+        const tag = document.createElement("span");
+        tag.className = "intent-tag";
+        tag.textContent = "▶";
+        node.appendChild(tag);
+      }
+      node.appendChild(document.createTextNode(labelText));
       $("#conversation").appendChild(node);
-      $("#conversation").scrollTop = $("#conversation").scrollHeight;
+      scrollConversation();
       return node;
     }
 
-    function appendCode(parent, title, code, previous) {
-      if (code == null || code === "") return;
-      const details = document.createElement("details");
-      const summary = document.createElement("summary");
-      summary.textContent = title;
-      const pre = document.createElement("pre");
-      if (previous != null && previous !== code) {
-        const oldLines = previous.split("\n");
-        const newLines = code.split("\n");
-        const oldSet = new Set(oldLines);
-        const newSet = new Set(newLines);
-        for (const line of oldLines) {
-          if (!newSet.has(line)) {
-            const span = document.createElement("span");
-            span.className = "diff-removed";
-            span.textContent = `- ${line}\n`;
-            pre.appendChild(span);
-          }
+    function addSystemNote(text, isError = false) {
+      const empty = $("#conversation .empty-state");
+      if (empty) empty.remove();
+      const node = document.createElement("div");
+      node.className = `msg system-note${isError ? " error" : ""}`;
+      node.textContent = text;
+      $("#conversation").appendChild(node);
+      scrollConversation();
+      return node;
+    }
+
+    const TOOL_CALL_NAMES = new Set([
+      "run_python",
+      "run_tests",
+      "list_problems",
+      "get_problem",
+      "get_problem_details",
+      "get_session_attempts",
+      "reset_attempts",
+    ]);
+
+    function isRawToolCallJson(str) {
+      if (typeof str !== "string") return false;
+      let text = str.trim();
+      if (!text) return false;
+
+      const closedFence = text.match(/^```(?:json)?\s*([\s\S]*?)\s*```$/i);
+      if (closedFence) {
+        text = closedFence[1].trim();
+      } else {
+        const openFence = text.match(/^```(?:json)?\s*([\s\S]*)$/i);
+        if (openFence) {
+          text = openFence[1].trim();
         }
-        for (const line of newLines) {
+      }
+      if (!text) return false;
+
+      if (text.startsWith("{") || text.startsWith("[")) {
+        try {
+          const parsed = JSON.parse(text);
+          const obj = Array.isArray(parsed) && parsed.length === 1 ? parsed[0] : parsed;
+          if (obj && typeof obj === "object" && !Array.isArray(obj)) {
+            const name = obj.name ?? obj.tool;
+            const hasArgs = Object.prototype.hasOwnProperty.call(obj, "arguments") ||
+              Object.prototype.hasOwnProperty.call(obj, "args");
+            if (typeof name === "string" && TOOL_CALL_NAMES.has(name) && hasArgs) {
+              return true;
+            }
+          }
+        } catch {
+          // Fall through to JSON-like payload detection for unescaped newlines or partial chunks.
+        }
+      }
+
+      const braceStart = text.indexOf("{");
+      if (braceStart === -1) return false;
+      const candidate = text.slice(braceStart);
+      const nameMatch = candidate.match(/"(?:name|tool)"\s*:\s*"([a-zA-Z0-9_]+)"/);
+      if (!nameMatch || !TOOL_CALL_NAMES.has(nameMatch[1])) return false;
+      return /"(?:arguments|args)"\s*:/.test(candidate);
+    }
+
+    function isPartialToolCallPrefix(str) {
+      if (typeof str !== "string") return false;
+      const trimmed = str.trim();
+      if (!trimmed) return false;
+      if (/^```(?:json)?(?:\s*[\[{][\s\S]*)?$/i.test(trimmed)) {
+        if (trimmed.length < 240 && !trimmed.includes("```", 3)) return true;
+      }
+      if ((trimmed.startsWith("{") || trimmed.startsWith("[")) && trimmed.length < 240) {
+        if (/"(?:name|tool)"/.test(trimmed) || /^[\[{]\s*"?$/.test(trimmed)) return true;
+      }
+      return false;
+    }
+
+    function stripToolCallJsonBlocks(str) {
+      if (typeof str !== "string") return "";
+      return str.replace(/```(?:json)?\s*([\s\S]*?)```/gi, (full, body) => {
+        return isRawToolCallJson(body) ? "" : full;
+      }).trim();
+    }
+
+    function ensureAssistantBubble() {
+      if (!assistantBubble) {
+        const empty = $("#conversation .empty-state");
+        if (empty) empty.remove();
+        assistantBubble = document.createElement("div");
+        assistantBubble.className = "msg assistant md";
+        $("#conversation").appendChild(assistantBubble);
+      }
+      return assistantBubble;
+    }
+
+    function setSandboxRunning(running, toolName = "") {
+      const indicator = $("#exec-indicator");
+      if (running) {
+        $("#exec-indicator-text").textContent = toolName
+          ? `Executing in sandbox (${toolName})...`
+          : "Executing in sandbox...";
+        indicator.hidden = false;
+      } else {
+        indicator.hidden = true;
+      }
+    }
+
+    function computeLineDiff(prevCode, nextCode) {
+      if (prevCode == null || prevCode === nextCode) {
+        return { changed: false, added: 0, removed: 0, rows: [] };
+      }
+      const oldLines = prevCode.split("\n");
+      const newLines = nextCode.split("\n");
+      const oldSet = new Set(oldLines);
+      const newSet = new Set(newLines);
+      const rows = [];
+      let added = 0;
+      let removed = 0;
+
+      let i = 0;
+      let j = 0;
+      while (i < oldLines.length || j < newLines.length) {
+        if (i < oldLines.length && j < newLines.length && oldLines[i] === newLines[j]) {
+          rows.push({ type: "ctx", text: `  ${newLines[j]}` });
+          i++; j++;
+        } else if (i < oldLines.length && !newSet.has(oldLines[i])) {
+          rows.push({ type: "del", text: `- ${oldLines[i]}` });
+          removed++;
+          i++;
+        } else if (j < newLines.length && !oldSet.has(newLines[j])) {
+          rows.push({ type: "add", text: `+ ${newLines[j]}` });
+          added++;
+          j++;
+        } else if (j < newLines.length) {
+          rows.push({ type: "add", text: `+ ${newLines[j]}` });
+          added++;
+          j++;
+        } else {
+          rows.push({ type: "del", text: `- ${oldLines[i]}` });
+          removed++;
+          i++;
+        }
+      }
+      return { changed: added > 0 || removed > 0, added, removed, rows };
+    }
+
+    function appendCollapsibleCode(parent, title, code, prevCode) {
+      if (code == null || code === "") return null;
+      const details = document.createElement("details");
+      details.className = "card-section";
+      const summary = document.createElement("summary");
+      const diff = prevCode != null ? computeLineDiff(prevCode, code) : null;
+
+      const leftSpan = document.createElement("span");
+      leftSpan.textContent = title;
+      summary.appendChild(leftSpan);
+
+      if (diff && diff.changed) {
+        const diffTag = document.createElement("span");
+        diffTag.className = "metric-chip diff-chip";
+        diffTag.textContent = `+${diff.added} / -${diff.removed} lines`;
+        summary.appendChild(diffTag);
+      } else if (prevCode != null && prevCode === code) {
+        const sameTag = document.createElement("span");
+        sameTag.className = "metric-chip";
+        sameTag.textContent = "unchanged";
+        summary.appendChild(sameTag);
+      }
+
+      const pre = document.createElement("pre");
+      if (diff && diff.changed) {
+        for (const row of diff.rows) {
           const span = document.createElement("span");
-          span.className = oldSet.has(line) ? "" : "diff-added";
-          span.textContent = `${oldSet.has(line) ? "  " : "+ "}${line}\n`;
+          span.className = row.type === "add" ? "diff-line-add" : row.type === "del" ? "diff-line-del" : "diff-line-ctx";
+          span.textContent = row.text;
           pre.appendChild(span);
         }
-        summary.textContent += " — changes from previous attempt";
       } else {
         pre.textContent = code;
       }
+
+      details.append(summary, pre);
+      parent.appendChild(details);
+      return diff;
+    }
+
+    function appendCollapsibleOutput(parent, label, text, openByDefault = false) {
+      if (!text) return;
+      const details = document.createElement("details");
+      details.className = "card-section";
+      if (openByDefault) details.open = true;
+      const summary = document.createElement("summary");
+      summary.textContent = label;
+      const pre = document.createElement("pre");
+      pre.textContent = text;
       details.append(summary, pre);
       parent.appendChild(details);
     }
 
-    function addExecutionCard(result, toolName = "run_tests") {
-      const empty = $("#cards .empty");
+    function addExecutionCard(result, toolName) {
+      const empty = $("#cards .empty-state");
       if (empty) empty.remove();
+
+      totalRuns += 1;
+      $("#run-counter").textContent = `${totalRuns} ${totalRuns === 1 ? "run" : "runs"}`;
+
+      const isTests = toolName === "run_tests";
+      const prevSameTool = [...executionHistory].reverse().find(
+        item => item.task_id === taskId && item.toolName === toolName
+      );
+      const passed = isTests
+        ? Boolean(result.passed)
+        : (result.verdict
+            ? result.verdict === "PASS"
+            : (result.status === "success" && (result.exit_code === 0 || result.exit_code == null)));
+
       const card = document.createElement("article");
-      card.className = "execution-card";
-      const testRun = toolName === "run_tests";
-      const previous = testRun ? [...attempts].reverse().find(item => item.task_id === taskId) : null;
-      const title = testRun ? `Test attempt ${result.attempt_number ?? "—"}` : "Python execution";
+      card.className = `exec-card ${passed ? "is-pass" : "is-fail"}`;
+
+      // Header
       const head = document.createElement("div");
-      head.className = "card-head";
-      const label = document.createElement("strong");
-      label.textContent = title;
-      const status = document.createElement("span");
-      status.className = `status ${result.passed || result.status === "success" ? "" : "failed"}`;
-      status.textContent = `${result.status || "unknown"}${result.passed ? " · passed" : ""}`;
-      head.append(label, status);
+      head.className = "exec-card-head";
+      const titleGroup = document.createElement("div");
+      titleGroup.className = "exec-card-title";
+
+      const nameEl = document.createElement("span");
+      nameEl.className = "tool-name";
+      nameEl.textContent = toolName;
+      titleGroup.appendChild(nameEl);
+
+      if (isTests && result.mode) {
+        const modeEl = document.createElement("span");
+        modeEl.className = "mode-badge";
+        modeEl.textContent = result.problem_id ? `${result.mode} · ${result.problem_id}` : result.mode;
+        titleGroup.appendChild(modeEl);
+      } else if (result.probe_type) {
+        const probeEl = document.createElement("span");
+        probeEl.className = "mode-badge";
+        probeEl.textContent = result.timeout_seconds != null
+          ? `${result.probe_type} (${result.timeout_seconds}s)`
+          : result.probe_type;
+        titleGroup.appendChild(probeEl);
+      }
+      if (isTests && result.attempt_number != null) {
+        const attEl = document.createElement("span");
+        attEl.className = "mode-badge";
+        attEl.textContent = `Attempt #${result.attempt_number}`;
+        titleGroup.appendChild(attEl);
+      }
+
+      const badge = document.createElement("span");
+      badge.className = `status-badge ${passed ? "pass" : "fail"}`;
+      if (result.probe_type === "timeout_guard" && (result.timed_out || result.status === "timeout")) {
+        badge.textContent = passed ? "TIMEOUT · PASS" : "TIMEOUT";
+      } else if (passed) {
+        badge.textContent = "PASS";
+      } else if (result.timed_out || result.status === "timeout") {
+        badge.textContent = "TIMEOUT";
+      } else if (result.status === "guardrail_blocked") {
+        badge.textContent = "BLOCKED";
+      } else {
+        badge.textContent = "FAIL";
+      }
+
+      head.append(titleGroup, badge);
       card.appendChild(head);
 
+      // Metrics row
       const metrics = document.createElement("div");
-      metrics.className = "metrics";
-      const values = testRun
-        ? [
-            `Passed ${result.passed_count ?? 0}/${result.total_tests ?? 0}`,
-            `Failed ${result.failed_count ?? 0}`,
-            `Errors ${result.error_count ?? 0}`,
-            `Skipped ${result.skipped_count ?? 0}`,
-            `Duration ${result.duration_seconds ?? 0}s`,
-            `Consecutive failures ${result.consecutive_failures ?? 0}`,
-          ]
-        : [`Exit ${result.exit_code ?? "—"}`, `Duration ${result.duration_seconds ?? 0}s`];
-      for (const value of values) {
-        const tag = document.createElement("span");
-        tag.className = "tag";
-        tag.textContent = value;
-        metrics.appendChild(tag);
+      metrics.className = "exec-metrics";
+      const durationMs = result.duration_seconds != null
+        ? `${Math.round(Number(result.duration_seconds) * 1000)} ms`
+        : "— ms";
+
+      const chips = [
+        { text: durationMs },
+        { text: `Exit ${result.exit_code ?? "—"}` },
+      ];
+      if (result.security_check) {
+        chips.push({ text: `Check: ${result.security_check}` });
+      }
+      if (isTests && result.total_tests != null) {
+        chips.push({ text: `${result.passed_count ?? 0}/${result.total_tests} tests` });
+      }
+      if (isTests && result.consecutive_failures) {
+        chips.push({ text: `Streak fail: ${result.consecutive_failures}` });
+      }
+
+      const currentCode = isTests ? result.solution_code : result.code;
+      const prevCode = isTests ? prevSameTool?.solution_code : prevSameTool?.code;
+      if (prevCode != null && currentCode != null) {
+        const diffSummary = computeLineDiff(prevCode, currentCode);
+        chips.push({
+          text: diffSummary.changed ? `Δ +${diffSummary.added}/-${diffSummary.removed}` : "No code change",
+          cls: diffSummary.changed ? "diff-chip" : "",
+        });
+      } else if (isTests && result.diff_summary) {
+        chips.push({
+          text: result.diff_summary === "unchanged" ? "No code change" : `Δ ${result.diff_summary}`,
+          cls: result.diff_summary === "unchanged" ? "" : "diff-chip",
+        });
+      }
+
+      for (const chip of chips) {
+        const span = document.createElement("span");
+        span.className = `metric-chip ${chip.cls || ""}`.trim();
+        span.textContent = chip.text;
+        metrics.appendChild(span);
       }
       card.appendChild(metrics);
 
-      if (testRun) {
-        const lists = document.createElement("div");
-        lists.className = "metrics";
-        for (const [labelText, valuesList] of [
-          ["Passed tests", result.passed_tests],
-          ["Failed tests", result.failed_tests],
-        ]) {
-          const tag = document.createElement("span");
-          tag.className = `tag ${labelText.startsWith("Failed") && valuesList?.length ? "error-text" : ""}`;
-          tag.textContent = `${labelText}: ${(valuesList || []).join(", ") || "none"}`;
-          lists.appendChild(tag);
+      // Individual parsed test badges
+      const passedList = result.passed_tests || [];
+      const failedList = result.failed_tests || [];
+      const erroredList = result.errored_tests || [];
+      if (isTests && (passedList.length || failedList.length || erroredList.length)) {
+        const testRow = document.createElement("div");
+        testRow.className = "test-badges";
+        for (const t of passedList) {
+          const b = document.createElement("span");
+          b.className = "test-badge pass";
+          b.textContent = `✓ ${t}`;
+          testRow.appendChild(b);
         }
-        card.appendChild(lists);
-      }
-      if (result.integrity_warning || result.loop_warning || result.error_message) {
-        const warning = document.createElement("div");
-        warning.className = "section warning";
-        warning.textContent = [result.integrity_warning, result.loop_warning, result.error_message].filter(Boolean).join("\n");
-        card.appendChild(warning);
+        for (const t of failedList) {
+          const b = document.createElement("span");
+          b.className = "test-badge fail";
+          b.textContent = `✗ ${t}`;
+          testRow.appendChild(b);
+        }
+        for (const t of erroredList) {
+          const b = document.createElement("span");
+          b.className = "test-badge fail";
+          b.textContent = `! ${t}`;
+          testRow.appendChild(b);
+        }
+        card.appendChild(testRow);
       }
 
-      for (const key of ["stdout", "stderr"]) {
-        if (result[key]) {
-          const details = document.createElement("details");
-          const summary = document.createElement("summary");
-          summary.textContent = key.toUpperCase();
-          const pre = document.createElement("pre");
-          pre.textContent = result[key];
-          details.append(summary, pre);
-          card.appendChild(details);
-        }
+      // Warning & Alert callouts
+      if (result.loop_warning) {
+        const box = document.createElement("div");
+        box.className = "callout warn";
+        box.innerHTML = `<span class="callout-title">Loop Warning</span>${escapeHtml(result.loop_warning)}`;
+        card.appendChild(box);
       }
-      appendCode(card, "solution.py", result.solution_code, previous?.solution_code);
-      appendCode(card, "test_solution.py", result.test_code, previous?.test_code);
-      if (testRun) attempts.push({ task_id: taskId, ...result });
+      if (result.integrity_warning) {
+        const box = document.createElement("div");
+        box.className = "callout warn";
+        box.innerHTML = `<span class="callout-title">Integrity Warning</span>${escapeHtml(result.integrity_warning)}`;
+        card.appendChild(box);
+      }
+      if (result.error_message && result.error_message !== result.loop_warning) {
+        const box = document.createElement("div");
+        box.className = "callout alert";
+        box.innerHTML = `<span class="callout-title">Execution Alert</span>${escapeHtml(result.error_message)}`;
+        card.appendChild(box);
+      }
+
+      // Collapsible executed code & outputs
+      if (isTests) {
+        appendCollapsibleCode(card, "solution.py", result.solution_code, prevSameTool?.solution_code);
+        appendCollapsibleCode(card, "test_solution.py", result.test_code, prevSameTool?.test_code);
+      } else {
+        appendCollapsibleCode(card, "main.py", result.code, prevSameTool?.code);
+      }
+      appendCollapsibleOutput(card, "stdout", result.stdout, false);
+      appendCollapsibleOutput(card, "stderr", result.stderr, !passed && Boolean(result.stderr));
+
+      executionHistory.push({ task_id: taskId, toolName, ...result });
       $("#cards").prepend(card);
     }
 
     async function loadProblems() {
       try {
         const response = await fetch("/api/problems");
-        const problems = await response.json();
-        for (const problem of problems) {
+        problemsCache = await response.json();
+        for (const problem of problemsCache) {
           const option = document.createElement("option");
           option.value = problem.id;
           option.textContent = `${problem.title} · ${problem.difficulty}`;
           $("#problem-select").appendChild(option);
         }
       } catch (error) {
-        safeText($("#challenge-info"), `Could not load challenges: ${error.message}`);
+        $("#challenge-empty").textContent = `Could not load challenges: ${error.message}`;
       }
     }
 
-    async function showProblem(problemId) {
+    function setDrawerOpen(open) {
+      $("#challenge-drawer").hidden = !open;
+      $("#challenge-toggle").setAttribute("aria-expanded", String(open));
+      $("#challenge-toggle").textContent = open ? "Challenge ▴" : "Challenge ▾";
+    }
+
+    function updateTargetIndicator(session) {
+      const el = $("#target-indicator");
+      if (!el) return;
+      if (session && session.has_target && session.active_code) {
+        const filename = session.active_filename || "solution.py";
+        el.textContent = session.active_entrypoint
+          ? `Target: ${session.active_entrypoint} @ ${filename}`
+          : `Target: ${filename}`;
+        el.classList.remove("is-empty");
+        el.classList.add("is-active");
+        el.title = `Active target for ${taskId}: ${filename}`;
+      } else {
+        el.textContent = "No target code loaded";
+        el.classList.remove("is-active");
+        el.classList.add("is-empty");
+        el.title = "Submit Python code or select a challenge to set an active target";
+      }
+    }
+
+    async function syncSessionState() {
+      try {
+        const response = await fetch(`/api/session/${encodeURIComponent(taskId)}`);
+        if (!response.ok) return;
+        const session = await response.json();
+        updateTargetIndicator(session);
+      } catch {
+        // Ignore transient startup network errors
+      }
+    }
+
+    async function seedProblemTarget(problemId) {
+      if (!problemId) return;
+      try {
+        const response = await fetch(`/api/session/${encodeURIComponent(taskId)}`, {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ problem_id: problemId }),
+        });
+        if (!response.ok) return;
+        const session = await response.json();
+        updateTargetIndicator(session);
+      } catch {
+        // Ignore transient errors
+      }
+    }
+
+    function showProblem(problemId) {
       selectedProblem = problemId;
       if (!problemId) {
-        $("#starter-wrap").hidden = true;
-        $("#challenge-info").hidden = false;
-        $("#explain-button").disabled = true;
-        safeText($("#challenge-info"), "Select a fixed_tests challenge to inspect its prompt and locked tests.");
+        $("#challenge-empty").hidden = false;
+        $("#challenge-details").hidden = true;
+        $("#solve-button").disabled = true;
+        setDrawerOpen(false);
         return;
       }
-      const response = await fetch("/api/problems");
-      const problems = await response.json();
-      const problem = problems.find(item => item.id === problemId);
+      const problem = problemsCache.find(item => item.id === problemId);
       if (!problem) return;
-      $("#challenge-info").hidden = true;
-      $("#starter-wrap").hidden = false;
-      $("#explain-button").disabled = false;
-      safeText($("#challenge-title"), `${problem.title} · ${problem.difficulty}`);
-      safeText($("#challenge-description"), problem.description);
-      safeText($("#starter-code"), problem.starter_code);
-      $("#test-names").replaceChildren();
+      $("#challenge-empty").hidden = true;
+      $("#challenge-details").hidden = false;
+      $("#solve-button").disabled = false;
+      $("#challenge-title").textContent = problem.title;
+      $("#challenge-difficulty").textContent = problem.difficulty;
+      $("#challenge-description").textContent = problem.description;
+      $("#starter-code").textContent = problem.starter_code || "";
+
+      const testsWrap = $("#test-names");
+      testsWrap.replaceChildren();
       const tests = problem.test_names || problem.locked_test_names || [];
       for (const name of tests) {
         const tag = document.createElement("span");
-        tag.className = "tag";
+        tag.className = "mini-tag";
         tag.textContent = name;
-        $("#test-names").appendChild(tag);
+        testsWrap.appendChild(tag);
       }
+      seedProblemTarget(problemId);
     }
 
-    function handleEvent(event) {
-      if (event.type === "assistant_delta") {
-        if (!assistantBubble) {
-          assistantText = "";
-          assistantBubble = bubble("assistant", "");
-        }
+    function handleStreamEvent(event) {
+      if (event.type === "session_state") {
+        updateTargetIndicator(event);
+      } else if (event.type === "assistant_delta") {
         assistantText += event.content;
-        assistantBubble.textContent = assistantText;
-        $("#conversation").scrollTop = $("#conversation").scrollHeight;
-      } else if (event.type === "assistant_message") {
-        if (assistantBubble) {
-          assistantBubble.textContent = event.content;
-        } else {
-          assistantBubble = bubble("assistant", event.content);
+        if (isRawToolCallJson(assistantText) || isPartialToolCallPrefix(assistantText)) {
+          if (assistantBubble) {
+            assistantBubble.remove();
+            assistantBubble = null;
+          }
+          setSandboxRunning(true);
+          return;
         }
+        const cleaned = stripToolCallJsonBlocks(assistantText);
+        if (!cleaned) return;
+        const node = ensureAssistantBubble();
+        node.innerHTML = renderMarkdownBlock(cleaned);
+        scrollConversation();
+      } else if (event.type === "assistant_message") {
         assistantText = event.content;
+        if (isRawToolCallJson(assistantText)) {
+          if (assistantBubble) {
+            assistantBubble.remove();
+            assistantBubble = null;
+          }
+          assistantText = "";
+          setSandboxRunning(true);
+          return;
+        }
+        const cleaned = stripToolCallJsonBlocks(assistantText);
+        if (!cleaned) {
+          if (assistantBubble) {
+            assistantBubble.remove();
+            assistantBubble = null;
+          }
+          assistantText = "";
+          return;
+        }
+        assistantText = cleaned;
+        const node = ensureAssistantBubble();
+        node.innerHTML = renderMarkdownBlock(cleaned);
+        scrollConversation();
       } else if (event.type === "tool_call") {
-        bubble("tool", `Calling ${event.name}…`);
+        if (assistantText.trim() && !isRawToolCallJson(assistantText)) {
+          const cleaned = stripToolCallJsonBlocks(assistantText);
+          if (cleaned) history.push({ role: "assistant", content: cleaned });
+        }
+        assistantBubble = null;
+        assistantText = "";
+        setSandboxRunning(true, event.name);
       } else if (event.type === "test_attempt") {
+        setSandboxRunning(false);
         addExecutionCard(event.result, "run_tests");
-      } else if (event.type === "tool_result" && event.name === "run_python") {
-        addExecutionCard(event.result, "run_python");
+      } else if (event.type === "tool_result") {
+        setSandboxRunning(false);
+        if (event.name === "run_python") {
+          addExecutionCard(event.result, "run_python");
+        }
       } else if (event.type === "error") {
-        bubble("tool", `Error: ${event.message}`);
+        setSandboxRunning(false);
+        addSystemNote(`Error: ${event.message}`, true);
       } else if (event.type === "done") {
-        if (assistantText) history.push({ role: "assistant", content: assistantText });
+        setSandboxRunning(false);
+        const cleaned = stripToolCallJsonBlocks(assistantText);
+        if (cleaned && !isRawToolCallJson(cleaned)) {
+          if (assistantBubble) {
+            assistantBubble.innerHTML = renderMarkdownBlock(cleaned);
+          }
+          history.push({ role: "assistant", content: cleaned });
+        } else if (assistantBubble) {
+          assistantBubble.remove();
+        }
         assistantBubble = null;
         assistantText = "";
       }
     }
 
-    async function sendMessage(message) {
-      const trimmed = message.trim();
-      if (!trimmed) return;
-      bubble("user", trimmed);
-      history.push({ role: "user", content: trimmed });
-      $("#message").value = "";
-      $("#send-button").disabled = true;
+    function setGenerating(active) {
+      $("#send-button").hidden = active;
+      $("#send-button").disabled = active;
+      $("#stop-button").hidden = !active;
+      document.querySelectorAll(".intent-pill").forEach(btn => { btn.disabled = active; });
+      $("#solve-button").disabled = active || !selectedProblem;
+    }
+
+    async function sendMessage(rawPrompt, displayLabel = null, intent = null, clearComposer = true) {
+      const prompt = rawPrompt.trim();
+      if (!prompt || activeAbortController) return;
+
+      addUserBubble(displayLabel || prompt, Boolean(displayLabel));
+      history.push({ role: "user", content: prompt });
+      if (clearComposer) $("#message").value = "";
+
       assistantBubble = null;
       assistantText = "";
+      activeAbortController = new AbortController();
+      setGenerating(true);
+
       try {
         const response = await fetch("/api/chat/stream", {
           method: "POST",
           headers: { "Content-Type": "application/json" },
+          signal: activeAbortController.signal,
           body: JSON.stringify({
-            message: trimmed,
+            message: prompt,
             task_id: taskId,
             problem_id: selectedProblem || null,
             history: history.slice(0, -1),
+            intent: intent,
           }),
         });
         if (!response.ok) {
           const detail = await response.json().catch(() => ({}));
           throw new Error(detail.detail || `Request failed (${response.status})`);
         }
+
         const reader = response.body.getReader();
         const decoder = new TextDecoder();
         let buffer = "";
+
         while (true) {
           const { value, done } = await reader.read();
-          if (done) break;
-          buffer += decoder.decode(value, { stream: true });
-          const frames = buffer.split("\n\n");
-          buffer = frames.pop() || "";
-          for (const frame of frames) {
-            const line = frame.split("\n").find(item => item.startsWith("data:"));
-            if (line) handleEvent(JSON.parse(line.slice(5).trim()));
+          if (value) {
+            buffer += decoder.decode(value, { stream: true }).replace(/\r\n/g, "\n");
+            const frames = buffer.split("\n\n");
+            buffer = frames.pop() || "";
+            for (const frame of frames) {
+              const line = frame.split("\n").find(item => item.startsWith("data:"));
+              if (line) {
+                const payload = line.slice(5).trim();
+                if (payload) handleStreamEvent(JSON.parse(payload));
+              }
+            }
+          }
+          if (done) {
+            const tail = buffer.trim();
+            if (tail) {
+              const line = tail.split("\n").find(item => item.startsWith("data:"));
+              if (line) handleStreamEvent(JSON.parse(line.slice(5).trim()));
+            }
+            break;
           }
         }
       } catch (error) {
-        bubble("tool", `Request failed: ${error.message}`);
+        if (error.name === "AbortError") {
+          if (assistantText.trim() && !isRawToolCallJson(assistantText)) {
+            history.push({ role: "assistant", content: assistantText });
+          }
+          addSystemNote("Generation stopped by user.");
+        } else {
+          addSystemNote(`Request failed: ${error.message}`, true);
+        }
       } finally {
-        $("#send-button").disabled = false;
+        setSandboxRunning(false);
+        activeAbortController = null;
+        assistantBubble = null;
+        assistantText = "";
+        setGenerating(false);
         $("#message").focus();
       }
     }
 
-    $("#problem-select").addEventListener("change", event => showProblem(event.target.value));
-    $("#explain-button").addEventListener("click", () => {
-      const problem = $("#challenge-title").textContent;
-      sendMessage(`Explain the ${problem} challenge, discuss edge cases, then solve it using fixed_tests mode. Use only its locked tests and explain each test attempt.`);
+    $("#challenge-toggle").addEventListener("click", () => {
+      setDrawerOpen($("#challenge-drawer").hidden);
+    });
+    $("#problem-select").addEventListener("change", (event) => {
+      showProblem(event.target.value);
+    });
+    $("#solve-button").addEventListener("click", () => {
+      if (!selectedProblem) return;
+      const title = $("#challenge-title").textContent || selectedProblem;
+      sendMessage(
+        `Solve the selected challenge (${selectedProblem}). Call get_problem if you need its details, then verify your solution directly with run_tests in fixed_tests mode using problem_id="${selectedProblem}" and the active task_id. Explain any failures before fixing.`,
+        `Solve Challenge: ${title}`,
+        null,
+        false
+      );
     });
     $("#use-starter").addEventListener("click", () => {
-      $("#message").value = `Please explain this starter code and help me complete it:\n\n${$("#starter-code").textContent}`;
+      const code = $("#starter-code").textContent;
+      if (!code) return;
+      $("#message").value = `Complete and verify this starter code:\n\n\`\`\`python\n${code}\n\`\`\``;
       $("#message").focus();
     });
-    document.querySelectorAll("[data-prompt]").forEach(button => {
-      button.addEventListener("click", () => sendMessage(button.dataset.prompt));
+
+    document.querySelectorAll(".intent-pill").forEach((button) => {
+      button.addEventListener("click", () => {
+        const intent = button.dataset.intent;
+        const label = button.dataset.label || intent;
+        const draft = $("#message").value.trim();
+        if ((intent === "edge_cases" || intent === "debug_loop") && draft) {
+          sendMessage(draft, `${label}: ${draft.slice(0, 48)}${draft.length > 48 ? "…" : ""}`, intent, true);
+        } else {
+          sendMessage(`Execute ${label} verification on the current sandbox target.`, label, intent, false);
+        }
+      });
     });
-    $("#chat-form").addEventListener("submit", event => {
+
+    $("#stop-button").addEventListener("click", () => {
+      if (activeAbortController) {
+        activeAbortController.abort();
+      }
+    });
+
+    $("#message").addEventListener("keydown", (event) => {
+      if (event.key === "Enter" && !event.shiftKey) {
+        event.preventDefault();
+        if (!activeAbortController) sendMessage($("#message").value);
+      }
+    });
+
+    $("#chat-form").addEventListener("submit", (event) => {
       event.preventDefault();
       sendMessage($("#message").value);
     });
+
     $("#reset-button").addEventListener("click", async () => {
       const response = await fetch("/api/reset", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ task_id: taskId }),
       });
-      if (!response.ok) return bubble("tool", "Could not reset the attempt counters.");
-      bubble("tool", "Retry counters reset for this chat task.");
+      if (!response.ok) {
+        addSystemNote("Failed to reset attempt counters.", true);
+        return;
+      }
+      addSystemNote(`Attempt counters reset for ${taskId}.`);
     });
+
     async function checkHealth() {
+      const badge = $("#health-badge");
+      const text = $("#health-text");
+      const modelPill = $("#model-pill");
       try {
         const response = await fetch("/api/health");
         const health = await response.json();
-        $("#health").textContent = health.sandbox.healthy ? "Docker ready" : "Docker unavailable";
-        $("#health").className = `health ${health.sandbox.healthy ? "" : "error-text"}`;
-        $("#model-indicator").textContent = health.model_configured
-          ? `Model: ${health.model}`
-          : "Configure OPENAI_API_KEY or OPENAI_BASE_URL";
-        if (!health.sandbox.healthy) $("#health").title = health.sandbox.message;
-      } catch (error) {
-        $("#health").textContent = "Health check failed";
+        const sandboxStatus = health.sandbox_status || health.sandbox?.status;
+
+        badge.classList.remove("status-ready", "status-offline", "status-missing");
+        if (sandboxStatus === "ready" || health.sandbox?.healthy) {
+          badge.classList.add("status-ready");
+          text.textContent = "Docker Ready";
+        } else if (sandboxStatus === "image_missing" || (health.docker_reachable && !health.image_present)) {
+          badge.classList.add("status-missing");
+          text.textContent = "Image Missing";
+        } else {
+          badge.classList.add("status-offline");
+          text.textContent = "Docker Offline";
+        }
+        badge.title = health.sandbox?.message || "";
+
+        if (health.model_configured) {
+          modelPill.textContent = `Model: ${health.model}`;
+        } else {
+          modelPill.textContent = "Model: unconfigured";
+          modelPill.title = "Set OPENAI_API_KEY or OPENAI_BASE_URL";
+        }
+      } catch {
+        badge.classList.remove("status-ready", "status-missing");
+        badge.classList.add("status-offline");
+        text.textContent = "Docker Offline";
+        modelPill.textContent = "Model: unreachable";
       }
     }
+
     loadProblems();
     checkHealth();
+    syncSessionState();
   </script>
 </body>
 </html>
