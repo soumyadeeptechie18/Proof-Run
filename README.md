@@ -55,7 +55,7 @@ Browser Web UI (127.0.0.1:8000)         VS Code (Copilot Agent / Cline)
 
 1. **Clone the repository and enter it:**
    ```bash
-   git clone [https://github.com/](https://github.com/)<your-username>/Proof-Run.git
+   git clone https://github.com/soumyadeeptechie18/Proof-Run.git
    cd Proof-Run
    ```
 
@@ -95,7 +95,7 @@ Browser Web UI (127.0.0.1:8000)         VS Code (Copilot Agent / Cline)
 
 1. **Clone and set up the virtual environment:**
    ```powershell
-   git clone [https://github.com/](https://github.com/)<your-username>/Proof-Run.git
+   git clone https://github.com/soumyadeeptechie18/Proof-Run.git
    cd Proof-Run
    python -m venv .venv
    .\.venv\Scripts\python.exe -m pip install -e ".[dev,web]"
