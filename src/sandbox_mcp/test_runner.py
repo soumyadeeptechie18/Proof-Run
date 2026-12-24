@@ -157,6 +157,7 @@ class TestRunResult:
             and self.total_tests > 0
             and self.failed_count == 0
             and self.error_count == 0
+            and self.skipped_count == 0
             and (
                 self.mode != TestMode.FIXED_TESTS
                 or (

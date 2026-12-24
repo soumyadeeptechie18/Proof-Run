@@ -94,6 +94,9 @@ class ProblemCatalog:
                     raise ValueError("required problem metadata values must be non-empty strings")
                 test_code = test_file.read_text(encoding="utf-8")
                 problem_id = values["id"]
+                if problem_id in problems:
+                    logger.warning("Duplicate problem ID found: %s", problem_id)
+                    continue
                 problems[problem_id] = ProblemInfo(
                     id=problem_id,
                     title=values["title"],

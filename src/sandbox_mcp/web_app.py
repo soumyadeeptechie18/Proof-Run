@@ -19,7 +19,7 @@ import uuid
 from fastapi import FastAPI, HTTPException, Request
 from fastapi.responses import FileResponse, JSONResponse, StreamingResponse
 import httpx
-from pydantic import BaseModel, Field
+from pydantic import BaseModel, Field, field_validator
 
 from sandbox_mcp.models import ActiveTargetState, ExecutionStatus, SandboxRunner
 from sandbox_mcp.problems import ProblemNotFoundError
@@ -155,6 +155,12 @@ class ChatRequest(BaseModel):
     intent: Literal["edge_cases", "debug_loop", "network_block", "timeout_guard"] | None = None
     target_code: str | None = None
 
+    @field_validator("message")
+    @classmethod
+    def check_empty_message(cls, value):
+        if not value.strip():
+            raise ValueError("input cannot be empty")
+        return value
 
 class ResetRequest(BaseModel):
     task_id: str = Field(min_length=1, max_length=128)
